@@ -5,26 +5,26 @@ import androidx.compose.ui.graphics.Color
 // --- Paleta Diseña Madera: maderas cálidas + verde bosque CIM UC ---
 
 // Marca
-val TimberBrownPrimary = Color(0xFF5D4037)      // Marrón madera profundo
-val TimberBrownSecondary = Color(0xFF8D6E63)    // Madera media
-val ForestGreenPrimary = Color(0xFF2E7D32)      // Verde bosque CIM UC
+val TimberBrownPrimary = Color(0xFF6B4226)      // Marrón madera profundo
+val TimberBrownSecondary = Color(0xFF8C6A52)    // Madera media
+val ForestGreenPrimary = Color(0xFF3B6E3F)      // Verde bosque CIM UC
 
 // Tema claro
-val WarmBeigeBackground = Color(0xFFFBF8F5)
+val WarmBeigeBackground = Color(0xFFF8F4EE)
 val SurfaceLight = Color(0xFFFFFFFF)
 val SurfaceVariantLight = Color(0xFFEFEBE9)
 val TextPrimaryDark = Color(0xFF2C2421)
 val TextSecondaryDark = Color(0xFF5A524E)
-val PrimaryContainerLight = Color(0xFFF1E1D8)
+val PrimaryContainerLight = Color(0xFFF4E2D2)
 val OnPrimaryContainerLight = Color(0xFF3B2A24)
 val SecondaryContainerLight = Color(0xFFEADFD8)
 val OnSecondaryContainerLight = Color(0xFF3F312B)
-val TertiaryContainerLight = Color(0xFFD7EBD8)
+val TertiaryContainerLight = Color(0xFFDDEBD5)
 val OnTertiaryContainerLight = Color(0xFF14361A)
 val OutlineLight = Color(0xFF8D7F78)
-val OutlineVariantLight = Color(0xFFDDD1CB)
-val ContainerLowLight = Color(0xFFFAF5F1)
-val ContainerLight = Color(0xFFF5EFEA)
+val OutlineVariantLight = Color(0xFFE3D7CC)
+val ContainerLowLight = Color(0xFFF6F0E9)
+val ContainerLight = Color(0xFFF1EAE2)
 val ContainerHighLight = Color(0xFFEFE8E3)
 val ContainerHighestLight = Color(0xFFE9E1DB)
 

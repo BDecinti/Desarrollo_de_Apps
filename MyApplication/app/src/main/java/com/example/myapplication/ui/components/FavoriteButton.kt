@@ -20,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -34,9 +36,10 @@ fun FavoriteButton(
     isFavorite: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    buttonSize: Dp = 40.dp,
+    buttonSize: Dp = 48.dp,
     inactiveTint: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
+    val haptic = LocalHapticFeedback.current
     val scale = remember { Animatable(1f) }
     var isFirstComposition by remember { mutableStateOf(true) }
 
@@ -63,7 +66,14 @@ fun FavoriteButton(
         label = "FavoriteTint"
     )
 
-    IconButton(onClick = onClick, modifier = modifier.size(buttonSize)) {
+    IconButton(
+        onClick = {
+            // Háptico suave (un "tick") al marcar o desmarcar
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        modifier = modifier.size(buttonSize)
+    ) {
         Icon(
             imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
             contentDescription = if (isFavorite) "Quitar de favoritos" else "Guardar en favoritos",

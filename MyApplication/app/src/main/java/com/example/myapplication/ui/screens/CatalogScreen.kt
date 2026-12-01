@@ -1,277 +1,254 @@
 package com.example.myapplication.ui.screens
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.myapplication.data.models.CategoriaItem
 import com.example.myapplication.data.models.FichaTecnica
+import com.example.myapplication.data.repository.FichaRepository.TODAS
+import com.example.myapplication.data.repository.FichaRepository.TODOS
+import com.example.myapplication.ui.components.EmptyState
 import com.example.myapplication.ui.components.FichaCard
+import com.example.myapplication.ui.components.Motion
+import com.example.myapplication.ui.components.categoryStyle
+import com.example.myapplication.ui.components.readableAccent
+import kotlinx.coroutines.delay
 
 /**
- * Pantalla de Catálogo de Soluciones Constructivas.
- * Incluye barra de búsqueda, chips de filtros activos y lista interactiva de fichas técnicas.
+ * Catálogo de soluciones constructivas. La búsqueda y las categorías quedan fijas arriba mientras se
+ * recorre la lista, de modo que filtrar nunca obliga a volver al inicio.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CatalogScreen(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
+    onSearchCommit: () -> Unit,
+    categorias: List<CategoriaItem>,
     selectedCategoria: String?,
+    onCategoriaToggle: (String) -> Unit,
     selectedSistema: String,
     selectedMaterial: String,
     selectedAplicacion: String,
-    onCategoriaRemove: () -> Unit,
+    activeFiltersCount: Int,
     onSistemaRemove: () -> Unit,
     onMaterialRemove: () -> Unit,
     onAplicacionRemove: () -> Unit,
     onOpenFilterDialog: () -> Unit,
     fichas: List<FichaTecnica>,
+    totalFichas: Int,
+    compareIds: List<String>,
+    onCompareToggle: (String) -> Unit,
     onFichaClick: (FichaTecnica) -> Unit,
     onFavoriteToggle: (String) -> Unit,
-    onResetFilters: () -> Unit
+    onResetFilters: () -> Unit,
+    onOpenAssistant: () -> Unit,
+    listState: LazyListState = rememberLazyListState(),
+    searchFocusPending: Boolean = false,
+    onSearchFocusConsumed: () -> Unit = {}
 ) {
-    val activeFiltersCount = listOfNotNull(
-        selectedCategoria,
-        if (selectedSistema != "Todos") selectedSistema else null,
-        if (selectedMaterial != "Todos") selectedMaterial else null,
-        if (selectedAplicacion != "Todas") selectedAplicacion else null
-    ).size
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusRequester = remember { FocusRequester() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+    // Viniendo desde la búsqueda de Inicio: se enfoca el campo cuando termina la transición
+    LaunchedEffect(searchFocusPending) {
+        if (searchFocusPending) {
+            delay(Motion.TAB_DURATION.toLong())
+            listState.scrollToItem(0)
+            runCatching { focusRequester.requestFocus() }
+            keyboard?.show()
+            onSearchFocusConsumed()
+        }
+    }
+
+    // La cabecera fija proyecta sombra solo cuando hay contenido pasando por debajo
+    val isScrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    val headerElevation by animateDpAsState(if (isScrolled) 3.dp else 0.dp, label = "StickyElevation")
+
+    val avanzados = buildList {
+        if (selectedSistema != TODOS) add("Sistema: $selectedSistema" to onSistemaRemove)
+        if (selectedMaterial != TODOS) add("Material: $selectedMaterial" to onMaterialRemove)
+        if (selectedAplicacion != TODAS) add("Uso: $selectedAplicacion" to onAplicacionRemove)
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // --- 1. CABECERA DE SECCIÓN Y BÚSQUEDA ---
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Catálogo de Fichas Técnicas",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Text(
-                        text = "Fichas técnicas validadas para Chile con estándar NCh y OGUC.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(8.dp)
+        item(key = "header") {
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                ScreenHeader(
+                    title = "Catálogo",
+                    subtitle = "${fichas.size} de $totalFichas soluciones constructivas"
                 ) {
-                    Text(
-                        text = "${fichas.size}",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
+                    FilledTonalIconButton(onClick = onOpenAssistant, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = "Abrir asistente de recomendación")
+                    }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // --- 2. BARRA DE BÚSQUEDA Y BOTÓN DE FILTROS ---
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = onSearchQueryChange,
-                placeholder = { Text("Filtrar catálogo por palabra clave...", fontSize = 13.sp) },
-                leadingIcon = {
-                    Icon(imageVector = Icons.Default.Search, contentDescription = "Buscar")
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearchQueryChange("") }) {
-                            Icon(imageVector = Icons.Default.Clear, contentDescription = "Limpiar")
-                        }
-                    }
-                },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                singleLine = true
-            )
-
-            // Botón de Filtros con Badge de Conteo
-            BadgedBox(
-                badge = {
-                    if (activeFiltersCount > 0) {
-                        Badge { Text(activeFiltersCount.toString()) }
-                    }
-                }
-            ) {
-                FilledTonalButton(
-                    onClick = onOpenFilterDialog,
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
-                ) {
-                    Icon(imageVector = Icons.Default.FilterList, contentDescription = "Filtros")
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Filtros")
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // --- 3. CHIPS DE FILTROS ACTIVOS ---
-        if (activeFiltersCount > 0 || searchQuery.isNotBlank()) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        // --- Búsqueda + categorías: fijas al hacer scroll ---
+        stickyHeader(key = "search") {
+            Surface(
+                color = MaterialTheme.colorScheme.background,
+                shadowElevation = headerElevation,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (searchQuery.isNotBlank()) {
-                    item {
-                        InputChip(
-                            selected = true,
-                            onClick = { onSearchQueryChange("") },
-                            label = { Text("Texto: \"$searchQuery\"") },
+                Column(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = onSearchQueryChange,
+                            placeholder = { Text("CLT, F-60, entrepiso…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                             trailingIcon = {
-                                Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
-                            }
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { onSearchQueryChange("") }) {
+                                        Icon(Icons.Default.Clear, contentDescription = "Limpiar búsqueda")
+                                    }
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = {
+                                onSearchCommit()
+                                focusManager.clearFocus()
+                            }),
+                            modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                            shape = RoundedCornerShape(16.dp),
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                            )
                         )
-                    }
-                }
-
-                if (selectedCategoria != null) {
-                    item {
-                        InputChip(
-                            selected = true,
-                            onClick = onCategoriaRemove,
-                            label = { Text("Categoría: $selectedCategoria") },
-                            trailingIcon = {
-                                Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
+                        BadgedBox(badge = {
+                            val count = avanzados.size
+                            if (count > 0) Badge { Text("$count") }
+                        }) {
+                            FilledTonalIconButton(onClick = onOpenFilterDialog, modifier = Modifier.size(56.dp)) {
+                                Icon(Icons.Default.Tune, contentDescription = "Filtros avanzados")
                             }
-                        )
+                        }
                     }
-                }
 
-                if (selectedSistema != "Todos") {
-                    item {
-                        InputChip(
-                            selected = true,
-                            onClick = onSistemaRemove,
-                            label = { Text("Sistema: $selectedSistema") },
-                            trailingIcon = {
-                                Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
-                            }
-                        )
-                    }
-                }
-
-                if (selectedMaterial != "Todos") {
-                    item {
-                        InputChip(
-                            selected = true,
-                            onClick = onMaterialRemove,
-                            label = { Text("Material: $selectedMaterial") },
-                            trailingIcon = {
-                                Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
-                            }
-                        )
-                    }
-                }
-
-                if (selectedAplicacion != "Todas") {
-                    item {
-                        InputChip(
-                            selected = true,
-                            onClick = onAplicacionRemove,
-                            label = { Text("Uso: $selectedAplicacion") },
-                            trailingIcon = {
-                                Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
-                            }
-                        )
-                    }
-                }
-
-                item {
-                    TextButton(onClick = onResetFilters) {
-                        Text("Limpiar filtros", fontSize = 12.sp)
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(categorias, key = { it.id }) { cat ->
+                            val style = categoryStyle(cat.nombre)
+                            FilterChip(
+                                selected = selectedCategoria == cat.nombre,
+                                onClick = { onCategoriaToggle(cat.nombre) },
+                                label = { Text("${cat.nombre} · ${cat.cantidadFichas}") },
+                                leadingIcon = {
+                                    Icon(style.icon, contentDescription = null, tint = readableAccent(style.color), modifier = Modifier.size(18.dp))
+                                },
+                                shape = RoundedCornerShape(50)
+                            )
+                        }
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // --- 4. LISTA DE FICHAS TÉCNICAS ---
-        if (fichas.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "No se encontraron fichas técnicas",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Intenta modificar o limpiar los filtros seleccionados.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = onResetFilters) {
-                        Text("Restablecer Filtros")
+        // --- Filtros avanzados activos ---
+        if (avanzados.isNotEmpty()) {
+            item(key = "active-filters") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(avanzados) { (label, onRemove) ->
+                        InputChip(
+                            selected = true,
+                            onClick = onRemove,
+                            label = { Text(label) },
+                            trailingIcon = { Icon(Icons.Default.Clear, contentDescription = "Quitar filtro", modifier = Modifier.size(16.dp)) }
+                        )
                     }
+                    item { TextButton(onClick = onResetFilters) { Text("Limpiar todo") } }
+                }
+            }
+        }
+
+        if (fichas.size > 1) {
+            // La línea siempre está presente (solo cambia su texto) para que la lista no salte al comparar
+            item(key = "tip") {
+                Text(
+                    if (compareIds.isEmpty()) "Consejo: usa el ícono ⇄ de cada tarjeta para comparar hasta 3 soluciones."
+                    else "${compareIds.size} de 3 fichas elegidas para comparar.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+        }
+
+        // --- Resultados ---
+        if (fichas.isEmpty()) {
+            item(key = "empty") {
+                EmptyState(
+                    icon = Icons.Default.SearchOff,
+                    title = "No encontramos soluciones",
+                    message = "Prueba con otra palabra o quita algún filtro."
+                ) {
+                    OutlinedButton(onClick = onResetFilters) { Text("Limpiar filtros") }
+                    Button(onClick = onOpenAssistant) { Text("Usar asistente") }
                 }
             }
         } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
-                items(fichas, key = { it.id }) { ficha ->
-                    FichaCard(
-                        ficha = ficha,
-                        onClick = { onFichaClick(ficha) },
-                        onFavoriteToggle = { onFavoriteToggle(ficha.id) },
-                        modifier = Modifier.animateItem()
-                    )
-                }
+            items(fichas, key = { it.id }) { ficha ->
+                FichaCard(
+                    ficha = ficha,
+                    onClick = { onFichaClick(ficha) },
+                    onFavoriteToggle = { onFavoriteToggle(ficha.id) },
+                    isInCompare = ficha.id in compareIds,
+                    onCompareToggle = { onCompareToggle(ficha.id) },
+                    modifier = Modifier.animateItem().padding(horizontal = 16.dp)
+                )
             }
         }
     }

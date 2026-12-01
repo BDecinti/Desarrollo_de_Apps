@@ -1,219 +1,138 @@
 package com.example.myapplication.ui.screens
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.data.repository.FichaRepository
 
 /**
- * Pantalla de Normativas Chilenas (NCh, OGUC) y Herramientas de Cálculo.
- * Organizada en 2 secciones mediante un selector segmentado.
+ * Normativa (NCh, OGUC) y herramientas de cálculo.
+ * Cada elemento abre su detalle con las fichas del catálogo relacionadas.
  */
 @Composable
-fun NormativaScreen() {
-    var selectedSection by remember { mutableStateOf(0) } // 0: Normativas, 1: Herramientas
-    val context = LocalContext.current
+fun NormativaScreen(
+    onNormativaClick: (String) -> Unit,
+    onHerramientaClick: (String) -> Unit,
+    listState: LazyListState = rememberLazyListState()
+) {
+    var selectedSection by rememberSaveable { mutableIntStateOf(0) } // 0: Normativas, 1: Herramientas
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // --- 1. CABECERA PRINCIPAL ---
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Gavel,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(26.dp)
-                    )
-                    Text(
-                        text = "Normativa & Herramientas",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Regulaciones oficiales NCh/OGUC para diseño estructural, fuego, aislamiento térmico y acústico en Chile.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+        item {
+            ScreenHeader(
+                title = "Normativa y herramientas",
+                subtitle = "Consulta las normas que aplican a cada solución y prueba herramientas de cálculo simuladas."
+            )
+        }
+
+        item {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
+                    selected = selectedSection == 0,
+                    onClick = { selectedSection = 0 },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                ) { Text("Normativa") }
+                SegmentedButton(
+                    selected = selectedSection == 1,
+                    onClick = { selectedSection = 1 },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    icon = { Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                ) { Text("Herramientas") }
+            }
+        }
+
+        if (selectedSection == 0) {
+            items(FichaRepository.normativas, key = { it.id }) { norm ->
+                ResourceCard(
+                    icon = Icons.Default.Gavel,
+                    overline = norm.categoria,
+                    title = norm.codigo,
+                    subtitle = norm.titulo,
+                    footer = "${FichaRepository.fichasConNormativa(norm.id).size} soluciones la aplican",
+                    onClick = { onNormativaClick(norm.id) }
+                )
+            }
+        } else {
+            items(FichaRepository.herramientas, key = { it.id }) { herr ->
+                ResourceCard(
+                    icon = Icons.Default.Build,
+                    overline = herr.tipo,
+                    title = herr.nombre,
+                    subtitle = herr.descripcion,
+                    footer = "Simulación interactiva · ${FichaRepository.fichasConHerramienta(herr.id).size} fichas relacionadas",
+                    onClick = { onHerramientaClick(herr.id) }
                 )
             }
         }
+    }
+}
 
-        // --- 2. SELECTOR DE SECCIÓN (NORMATIVAS VS HERRAMIENTAS) ---
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            SegmentedButton(
-                selected = selectedSection == 0,
-                onClick = { selectedSection = 0 },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-            ) {
-                Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Normativa NCh / OGUC")
+@Composable
+private fun ResourceCard(
+    icon: ImageVector,
+    overline: String,
+    title: String,
+    subtitle: String,
+    footer: String,
+    onClick: () -> Unit
+) {
+    ElevatedCard(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(10.dp).size(22.dp))
             }
-
-            SegmentedButton(
-                selected = selectedSection == 1,
-                onClick = { selectedSection = 1 },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-            ) {
-                Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Cálculo & Herramientas")
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(overline.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(footer, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
             }
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
 
-        // --- 3. CONTENIDO DE LA SECCIÓN SELECCIONADA ---
-        if (selectedSection == 0) {
-            // LISTA DE NORMATIVAS
-            FichaRepository.normativas.forEach { norm ->
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = norm.codigo,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                )
-                            }
-
-                            AssistChip(
-                                onClick = { },
-                                label = { Text(norm.categoria) }
-                            )
-                        }
-
-                        Text(
-                            text = norm.titulo,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-
-                        Text(
-                            text = norm.descripcion,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        OutlinedButton(
-                            onClick = {
-                                Toast.makeText(
-                                    context,
-                                    "Consultando norma ${norm.codigo}",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Consultar Resumen de Norma (PDF)")
-                        }
-                    }
-                }
-            }
-        } else {
-            // LISTA DE HERRAMIENTAS DE CÁLCULO
-            FichaRepository.herramientas.forEach { herr ->
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = herr.tipo,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            )
-                        }
-
-                        Text(
-                            text = herr.nombre,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-
-                        Text(
-                            text = herr.descripcion,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Button(
-                            onClick = {
-                                Toast.makeText(
-                                    context,
-                                    "Iniciando: ${herr.nombre}",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Icon(Icons.Default.Build, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Abrir Herramienta de Cálculo")
-                        }
-                    }
-                }
-            }
+/** Encabezado común de las pestañas secundarias (Catálogo, Muebles, Normativa, Favoritos). */
+@Composable
+fun ScreenHeader(title: String, subtitle: String, trailing: @Composable (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        trailing?.invoke()
     }
 }

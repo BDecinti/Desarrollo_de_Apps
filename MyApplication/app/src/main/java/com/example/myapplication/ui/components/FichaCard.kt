@@ -1,211 +1,139 @@
 package com.example.myapplication.ui.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Fireplace
-import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.myapplication.data.models.FichaTecnica
 
 /**
- * Tarjeta interactiva para mostrar fichas técnicas.
- * Diseñada para escaneo rápido de atributos técnicos (Fuego, Térmico, Acústico).
+ * Tarjeta de ficha técnica pensada para escaneo rápido:
+ * franja de color por categoría, código, título, sistema/material e indicadores de desempeño.
+ * Si se entrega [onCompareToggle], muestra el botón para agregarla al comparador.
  */
 @Composable
 fun FichaCard(
     ficha: FichaTecnica,
     onClick: () -> Unit,
     onFavoriteToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isInCompare: Boolean = false,
+    onCompareToggle: (() -> Unit)? = null
 ) {
-    OutlinedCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        border = CardDefaults.outlinedCardBorder().copy(
-            brush = androidx.compose.ui.graphics.SolidColor(
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-            )
-        )
+    val style = categoryStyle(ficha.categoria)
+    val accent = readableAccent(style.color)
+    val haptic = LocalHapticFeedback.current
+
+    ElevatedCard(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            // --- ENCABEZADO: CÓDIGO + CATEGORÍA + BOTÓN FAVORITO ---
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+            // Franja de color de la categoría
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .fillMaxHeight()
+                    .background(style.color)
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 14.dp)
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Badge del Código de la Ficha
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(8.dp)
+                    // Ícono de categoría
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(style.color.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
                     ) {
+                        Icon(style.icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                    }
+
+                    Spacer(Modifier.width(10.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = ficha.codigo,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = accent
                             )
                         )
-                    }
-
-                    // Badge de Categoría
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
                         Text(
                             text = ficha.categoria,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                fontWeight = FontWeight.Medium
-                            )
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+
+                    if (onCompareToggle != null) {
+                        IconToggleButton(
+                            checked = isInCompare,
+                            onCheckedChange = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onCompareToggle()
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isInCompare) Icons.Default.Check else Icons.AutoMirrored.Filled.CompareArrows,
+                                contentDescription = if (isInCompare) "Quitar del comparador" else "Agregar al comparador",
+                                tint = if (isInCompare) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    FavoriteButton(
+                        isFavorite = ficha.esFavorito,
+                        onClick = onFavoriteToggle
+                    )
                 }
 
-                // Botón de Favorito (animado)
-                FavoriteButton(
-                    isFavorite = ficha.esFavorito,
-                    onClick = onFavoriteToggle,
-                    buttonSize = 36.dp
+                Spacer(Modifier.height(10.dp))
+
+                Text(
+                    text = ficha.titulo,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-            }
 
-            Spacer(modifier = Modifier.height(10.dp))
+                Spacer(Modifier.height(4.dp))
 
-            // --- TÍTULO DE LA SOLUCIÓN ---
-            Text(
-                text = ficha.titulo,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                ),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+                Text(
+                    text = "${ficha.sistemaConstructivo} · ${ficha.material}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-            Spacer(modifier = Modifier.height(4.dp))
+                Spacer(Modifier.height(12.dp))
 
-            // --- SISTEMA CONSTRUCTIVO Y MATERIAL ---
-            Text(
-                text = "${ficha.sistemaConstructivo} • ${ficha.material}",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // --- INDICADORES TÉCNICOS (FUEGO, TÉRMICO, ACÚSTICO) ---
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Resistencia al Fuego
-                Surface(
-                    color = Color(0xFFC62828).copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Fireplace,
-                            contentDescription = null,
-                            tint = Color(0xFFC62828),
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = ficha.resistenciaFuego,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFFC62828),
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                    }
-                }
-
-                // Aislación Térmica (U)
-                Surface(
-                    color = Color(0xFF2E7D32).copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Thermostat,
-                            contentDescription = null,
-                            tint = Color(0xFF2E7D32),
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = ficha.aislacionTermica.takeWhile { it != '(' }.trim(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFF2E7D32),
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                    }
-                }
-
-                // Aislamiento Acústico (STC)
-                Surface(
-                    color = Color(0xFF1565C0).copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = null,
-                            tint = Color(0xFF1565C0),
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = ficha.aislacionAcustica,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFF1565C0),
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                    }
-                }
+                PerformanceRow(ficha)
             }
         }
     }

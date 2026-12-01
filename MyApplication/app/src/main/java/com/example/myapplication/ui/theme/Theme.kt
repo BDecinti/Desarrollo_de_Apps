@@ -34,7 +34,12 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = SurfaceVariantDark,
     onSurfaceVariant = OnSurfaceVariantDark,
     outline = OutlineDark,
-    outlineVariant = OutlineVariantDark
+    outlineVariant = OutlineVariantDark,
+    surfaceContainerLowest = Color(0xFF201B19),
+    surfaceContainerLow = Color(0xFF28221F),
+    surfaceContainer = Color(0xFF2D2724),
+    surfaceContainerHigh = Color(0xFF38312D),
+    surfaceContainerHighest = Color(0xFF433B37)
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -67,10 +72,10 @@ private val LightColorScheme = lightColorScheme(
 
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(24.dp)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable

@@ -1,6 +1,8 @@
 package com.example.myapplication.ui.screens
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -12,7 +14,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Forest
 import androidx.compose.material.icons.filled.History
@@ -28,8 +33,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.data.models.CategoriaItem
@@ -39,6 +53,9 @@ import com.example.myapplication.data.models.Usuario
 import com.example.myapplication.data.repository.FichaRepository
 import com.example.myapplication.ui.components.FichaCard
 import com.example.myapplication.ui.components.ProfileAvatar
+import com.example.myapplication.ui.components.SectionHeader
+import com.example.myapplication.ui.components.readableAccent
+import com.example.myapplication.ui.components.categoryStyle
 
 /**
  * Pantalla Principal (Inicio).
@@ -58,9 +75,28 @@ fun HomeScreen(
     onTakePhoto: () -> Unit,
     onLoginClick: () -> Unit,
     onLogoutClick: () -> Unit,
-    onNavigateToConstrucciones: () -> Unit
+    onNavigateToConstrucciones: () -> Unit,
+    searchHistory: List<String>,
+    recentFichas: List<FichaTecnica>,
+    onSearchCommit: () -> Unit,
+    onClearHistory: () -> Unit,
+    onOpenAssistant: () -> Unit,
+    onSearchClick: () -> Unit = onNavigateToCatalog,
+    scrollState: ScrollState = rememberScrollState()
 ) {
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    var showAccountMenu by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    // El encabezado es siempre un fondo madera oscuro con texto claro, en tema claro y oscuro:
+    // en claro usa el primario; en oscuro el contenedor primario (el primario oscuro es un ámbar claro).
+    val isDark = colors.background.luminance() < 0.5f
+    val headerBase = if (isDark) colors.primaryContainer else colors.primary
+    val headerAccent = if (isDark) colors.tertiaryContainer else colors.tertiary
+    val onHeader = if (isDark) colors.onPrimaryContainer else colors.onPrimary
+    // Degradado sutil: del color base hacia un toque de verde
+    val headerBrush = remember(headerBase, headerAccent) {
+        Brush.linearGradient(listOf(headerBase, lerp(headerBase, headerAccent, 0.35f)))
+    }
 
     if (showLogoutConfirm) {
         AlertDialog(
@@ -83,82 +119,120 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(bottom = 32.dp)
     ) {
         // --- 1. BANNER ENCABEZADO (HERO HEADER) ---
         Surface(
-            color = MaterialTheme.colorScheme.primary,
+            color = Color.Transparent,
+            contentColor = onHeader,
             shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(headerBrush)
                     // El encabezado se dibuja detrás de la barra de estado, pero su contenido queda por debajo
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(20.dp)
+                    .padding(horizontal = 16.dp, vertical = 20.dp)
             ) {
                 // Fila de Marca y Estado de Usuario
+                // Fila de marca: el título toma el espacio libre y nunca se envuelve; la sesión usa
+                // controles de tamaño fijo, así nada depende del largo del nombre de usuario.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Surface(
+                        color = onHeader.copy(alpha = 0.18f),
+                        shape = CircleShape,
+                        modifier = Modifier.size(36.dp)
                     ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f),
-                            shape = CircleShape,
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Forest,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-
-                        Column {
-                            Text(
-                                text = "Diseña Madera",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                            )
-                            Text(
-                                text = "CIM UC • Centro de Innovación en Madera",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
-                                )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Forest,
+                                contentDescription = null,
+                                tint = onHeader,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
 
-                    // Botón de Perfil o Iniciar Sesión
-                    if (usuarioActual != null) {
-                        FilterChip(
-                            selected = true,
-                            onClick = { showLogoutConfirm = true },
-                            label = { Text(usuarioActual.username, fontSize = 12.sp) },
-                            leadingIcon = { Icon(Icons.Default.Person, null, modifier = Modifier.size(14.dp)) },
-                            trailingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, null, modifier = Modifier.size(14.dp)) }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Diseña Madera",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = onHeader,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        Text(
+                            text = "CIM UC",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = onHeader.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    if (usuarioActual != null) {
+                        // Avatar (48 dp de área táctil) que abre el menú de la cuenta
+                        Box {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClickLabel = "Abrir menú de la cuenta") { showAccountMenu = true }
+                                    .semantics { contentDescription = "Cuenta de ${usuarioActual.username}" }
+                            ) {
+                                ProfileAvatar(
+                                    initials = usuarioActual.avatarIniciales,
+                                    photo = profilePhoto,
+                                    size = 36.dp,
+                                    modifier = Modifier.border(2.dp, onHeader.copy(alpha = 0.6f), CircleShape)
+                                )
+                            }
+                            DropdownMenu(expanded = showAccountMenu, onDismissRequest = { showAccountMenu = false }) {
+                                Text(
+                                    text = usuarioActual.nombreCompleto,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 240.dp)
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("Cambiar usuario") },
+                                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                                    onClick = {
+                                        showAccountMenu = false
+                                        onLoginClick()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Cerrar sesión") },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
+                                    onClick = {
+                                        showAccountMenu = false
+                                        showLogoutConfirm = true
+                                    }
+                                )
+                            }
+                        }
                     } else {
-                        FilledTonalButton(
+                        // Mismo tamaño que el avatar: el título nunca queda recortado por el botón
+                        FilledTonalIconButton(
                             onClick = onLoginClick,
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            modifier = Modifier.size(48.dp),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = onHeader.copy(alpha = 0.18f),
+                                contentColor = onHeader
+                            )
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.Login, null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Ingresar", fontSize = 12.sp)
+                            Icon(Icons.AutoMirrored.Filled.Login, contentDescription = "Ingresar o crear cuenta")
                         }
                     }
                 }
@@ -167,46 +241,95 @@ fun HomeScreen(
 
                 Text(
                     text = "Explora soluciones constructivas y guías técnicas en madera certificadas para Chile",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
-                    )
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = onHeader.copy(alpha = 0.9f)
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Búsqueda Rápida en el Banner
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = {
-                        onSearchQueryChange(it)
-                        if (it.isNotBlank()) onNavigateToCatalog()
-                    },
-                    placeholder = { Text("Buscar sistema, material o código (ej: CLT, Pino...)", fontSize = 13.sp) },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Default.Search, contentDescription = "Buscar")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedBorderColor = MaterialTheme.colorScheme.secondary,
-                        unfocusedBorderColor = Color.Transparent
-                    ),
-                    singleLine = true
-                )
+                // Búsqueda rápida: abre el catálogo con el campo ya enfocado (una sola búsqueda en la app)
+                Surface(
+                    onClick = onSearchClick,
+                    shape = RoundedCornerShape(16.dp),
+                    // Claro: campo blanco sobre madera. Oscuro: superficie elevada coherente con el fondo oscuro
+                    color = if (isDark) colors.surfaceContainerHighest else colors.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = "Buscar soluciones en el catálogo" }
+                ) {
+                    Row(
+                        modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.Search, contentDescription = null)
+                        Text(
+                            text = searchQuery.ifBlank { "Busca CLT, entrepiso, F-60…" },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (searchQuery.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // --- ASISTENTE DE RECOMENDACIÓN ---
+        AssistantCta(onClick = onOpenAssistant)
+
+        // --- HISTORIAL REAL: fichas vistas y búsquedas recientes ---
+        if (recentFichas.isNotEmpty() || searchHistory.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                SectionHeader(
+                    icon = Icons.Default.History,
+                    title = "Continúa donde quedaste",
+                    subtitle = "Tus búsquedas y fichas vistas recientemente",
+                    actionLabel = "Borrar",
+                    onAction = onClearHistory
+                )
+                Spacer(Modifier.height(8.dp))
+                if (searchHistory.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(searchHistory) { query ->
+                            SuggestionChip(
+                                onClick = {
+                                    onSearchQueryChange(query)
+                                    onNavigateToCatalog()
+                                },
+                                icon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                label = { Text(query) },
+                                shape = RoundedCornerShape(50)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                if (recentFichas.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(recentFichas, key = { it.id }) { ficha ->
+                            RecentFichaChip(ficha = ficha, onClick = { onFichaClick(ficha) })
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
 
         // --- 2. SECCIÓN DE PERSONALIZACIÓN Y PERFIL ---
         if (usuarioActual != null) {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 // Título de Sección
                 Text(
-                    text = "Tu Perfil & Recomendaciones",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    text = "Tu perfil y recomendaciones",
+                    style = MaterialTheme.typography.titleMedium
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -246,42 +369,7 @@ fun HomeScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-
-                            TextButton(onClick = onLoginClick) {
-                                Text("Cambiar", fontSize = 12.sp)
-                            }
-                        }
-
-                        // Historial de Búsquedas
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.History,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "Búsquedas recientes:",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(usuarioActual.historialBusquedas) { query ->
-                                    SuggestionChip(
-                                        onClick = {
-                                            onSearchQueryChange(query)
-                                            onNavigateToCatalog()
-                                        },
-                                        label = { Text(query, fontSize = 11.sp) }
-                                    )
-                                }
-                            }
+                            // "Cambiar usuario" vive ahora en el menú del avatar del encabezado
                         }
 
                         HorizontalDivider()
@@ -339,9 +427,9 @@ fun HomeScreen(
 
                     Button(
                         onClick = onLoginClick,
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Ingresar", fontSize = 12.sp)
+                        Text("Ingresar")
                     }
                 }
             }
@@ -350,43 +438,26 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // --- 3. CATEGORÍAS PRINCIPALES ---
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Category,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "Categorías Principales",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
-
-                TextButton(onClick = onNavigateToCatalog) {
-                    Text("Ver todas")
-                }
-            }
+        Column {
+            SectionHeader(
+                icon = Icons.Default.Category,
+                title = "Categorías",
+                subtitle = "Explora por tipo de solución",
+                actionLabel = "Ver todas",
+                onAction = onNavigateToCatalog,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 items(FichaRepository.categorias) { cat ->
                     CategoriaCard(
                         categoria = cat,
-                        onClick = {
-                            onCategoriaClick(cat.nombre)
-                            onNavigateToCatalog()
-                        }
+                        onClick = { onCategoriaClick(cat.nombre) }
                     )
                 }
             }
@@ -396,26 +467,19 @@ fun HomeScreen(
 
         // --- 4. SOLUCIONES DESTACADAS ---
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = null,
-                    tint = Color(0xFFF57C00),
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(
-                    text = "Soluciones Destacadas",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                )
-            }
+            SectionHeader(
+                icon = Icons.Default.Star,
+                title = "Destacadas",
+                subtitle = "Recomendadas por el CIM UC",
+                accent = readableAccent(Color(0xFFE67E00)),
+                actionLabel = "Ver catálogo",
+                onAction = onNavigateToCatalog
+            )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                featuredFichas.take(3).forEach { ficha ->
+                featuredFichas.take(4).forEach { ficha ->
                     FichaCard(
                         ficha = ficha,
                         onClick = { onFichaClick(ficha) },
@@ -452,7 +516,7 @@ fun SugerenciaCard(
             ) {
                 AssistChip(
                     onClick = { },
-                    label = { Text(sugerencia.badgeTexto, fontSize = 10.sp) },
+                    label = { Text(sugerencia.badgeTexto, style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.height(24.dp)
                 )
 
@@ -489,8 +553,7 @@ fun SugerenciaCard(
                 Text(
                     text = sugerencia.motivo,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 11.sp
+                        color = MaterialTheme.colorScheme.primary
                     )
                 )
             }
@@ -500,7 +563,7 @@ fun SugerenciaCard(
                 horizontalArrangement = Arrangement.End
             ) {
                 TextButton(onClick = onActionClick) {
-                    Text("Ver Recomendación", fontSize = 12.sp)
+                    Text("Ver recomendación")
                 }
             }
         }
@@ -515,49 +578,91 @@ fun CategoriaCard(
     categoria: CategoriaItem,
     onClick: () -> Unit
 ) {
-    OutlinedCard(
-        modifier = Modifier
-            .width(150.dp)
-            .clickable { onClick() },
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+    val style = categoryStyle(categoria.nombre)
+    Card(
+        onClick = onClick,
+        modifier = Modifier.widthIn(min = 140.dp, max = 200.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = style.color.copy(alpha = 0.10f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp)
+                .padding(14.dp)
         ) {
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(
-                    text = categoria.nombre.take(3).uppercase(),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+            Surface(color = style.color, shape = RoundedCornerShape(12.dp)) {
+                Icon(
+                    imageVector = style.icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.padding(8.dp).size(22.dp)
                 )
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = categoria.nombre,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-            )
-
-            Spacer(modifier = Modifier.height(2.dp))
-
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(text = categoria.nombre, style = MaterialTheme.typography.titleSmall)
             Text(
                 text = "${categoria.cantidadFichas} soluciones",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+/** Invitación al asistente de recomendación. */
+@Composable
+private fun AssistantCta(onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(color = MaterialTheme.colorScheme.tertiary, shape = CircleShape) {
+                Icon(
+                    Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onTertiary,
+                    modifier = Modifier.padding(10.dp).size(22.dp)
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "¿No sabes qué solución usar?",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+                Text(
+                    "Responde 2 preguntas y te recomendamos fichas.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
+                )
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+        }
+    }
+}
+
+/** Acceso rápido a una ficha vista recientemente. */
+@Composable
+private fun RecentFichaChip(ficha: FichaTecnica, onClick: () -> Unit) {
+    val base = categoryStyle(ficha.categoria)
+    val style = base.copy(color = readableAccent(base.color))
+    OutlinedCard(onClick = onClick, shape = RoundedCornerShape(14.dp), modifier = Modifier.width(180.dp)) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(style.icon, contentDescription = null, tint = style.color, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(ficha.codigo, style = MaterialTheme.typography.labelMedium.copy(color = style.color, fontWeight = FontWeight.Bold))
+                Text(ficha.titulo, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

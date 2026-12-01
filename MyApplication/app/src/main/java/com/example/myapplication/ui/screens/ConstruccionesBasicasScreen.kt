@@ -3,6 +3,7 @@ package com.example.myapplication.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -21,11 +22,13 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +41,7 @@ import com.example.myapplication.data.models.RecomendacionMadera
 import com.example.myapplication.data.repository.FichaRepository
 import com.example.myapplication.domain.climate.ClimateZone
 import com.example.myapplication.ui.components.ClimateZoneCard
+import com.example.myapplication.ui.components.EmptyState
 
 /**
  * Pantalla de Guía de Muebles y Construcciones Básicas.
@@ -47,12 +51,14 @@ import com.example.myapplication.ui.components.ClimateZoneCard
 @Composable
 fun ConstruccionesBasicasScreen(
     climateZone: ClimateZone?,
-    onLocationDetected: (latitude: Double, longitude: Double) -> Boolean
+    onLocationDetected: (latitude: Double, longitude: Double) -> Boolean,
+    scrollState: ScrollState = rememberScrollState()
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("Todas") }
-    var selectedClimaFilter by remember { mutableStateOf("Todos") }
-    var selectedUtilidadFilter by remember { mutableStateOf("Todas") }
+    // rememberSaveable: los filtros se conservan al cambiar de pestaña y volver
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedCategory by rememberSaveable { mutableStateOf("Todas") }
+    var selectedClimaFilter by rememberSaveable { mutableStateOf("Todos") }
+    var selectedUtilidadFilter by rememberSaveable { mutableStateOf("Todas") }
 
     val categories = remember {
         listOf("Todas", "Almacenamiento", "Muebles de Interior", "Muebles de Exterior")
@@ -101,45 +107,15 @@ fun ConstruccionesBasicasScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+            .verticalScroll(scrollState)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        // --- 1. BANNER PRINCIPAL ---
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Carpenter,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(26.dp)
-                    )
-                    Text(
-                        text = "Guía de Muebles & Proyectos",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = "Aprende a fabricar cómodas, mesas, closets y pérgolas con la madera adecuada según el clima (sol/lluvia) y su resistencia.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-        }
+        // --- 1. ENCABEZADO (mismo estilo que el resto de las pestañas) ---
+        ScreenHeader(
+            title = "Muebles y proyectos",
+            subtitle = "Elige la madera adecuada para cómodas, mesas, closets y pérgolas según el clima y el uso."
+        )
 
         // --- 1.b ZONA CLIMÁTICA (recurso nativo: ubicación) ---
         ClimateZoneCard(
@@ -216,7 +192,7 @@ fun ConstruccionesBasicasScreen(
                             FilterChip(
                                 selected = selectedClimaFilter == clima,
                                 onClick = { selectedClimaFilter = clima },
-                                label = { Text(clima, fontSize = 12.sp) },
+                                label = { Text(clima) },
                                 leadingIcon = when (clima) {
                                     "Cálido y Seco" -> ({ Icon(Icons.Default.LightMode, null, modifier = Modifier.size(14.dp)) })
                                     "Húmedo y Exterior" -> ({ Icon(Icons.Default.WaterDrop, null, modifier = Modifier.size(14.dp)) })
@@ -236,7 +212,7 @@ fun ConstruccionesBasicasScreen(
                             FilterChip(
                                 selected = selectedUtilidadFilter == utilidad,
                                 onClick = { selectedUtilidadFilter = utilidad },
-                                label = { Text(utilidad, fontSize = 12.sp) },
+                                label = { Text(utilidad) },
                                 leadingIcon = when (utilidad) {
                                     "Estética y Elegancia" -> ({ Icon(Icons.Default.Star, null, modifier = Modifier.size(14.dp)) })
                                     "Funcional y Económico" -> ({ Icon(Icons.Default.Build, null, modifier = Modifier.size(14.dp)) })
@@ -252,17 +228,17 @@ fun ConstruccionesBasicasScreen(
 
         // --- 5. LISTA DE PROYECTOS Y MUEBLES ---
         if (filteredConstrucciones.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
+            EmptyState(
+                icon = Icons.Default.SearchOff,
+                title = "Sin proyectos para esos filtros",
+                message = "Prueba con otra búsqueda o vuelve a mostrar todas las opciones."
             ) {
-                Text(
-                    text = "No se encontraron proyectos con los filtros seleccionados.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                OutlinedButton(onClick = {
+                    searchQuery = ""
+                    selectedCategory = "Todas"
+                    selectedClimaFilter = "Todos"
+                    selectedUtilidadFilter = "Todas"
+                }) { Text("Limpiar filtros") }
             }
         } else {
             filteredConstrucciones.forEach { item ->
@@ -530,7 +506,7 @@ fun RecomendacionMaderaCard(rec: RecomendacionMadera) {
                 rec.caracteristicasClave.forEach { feat ->
                     SuggestionChip(
                         onClick = { },
-                        label = { Text(feat, fontSize = 10.sp) },
+                        label = { Text(feat, style = MaterialTheme.typography.labelSmall) },
                         modifier = Modifier.height(24.dp)
                     )
                 }
