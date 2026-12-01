@@ -8,10 +8,10 @@ Permite a profesionales y estudiantes buscar, filtrar y consultar soluciones con
 
 | Nombre | Rol |
 |--------|-----|
-| Bruno D. | Desarrollo |
+| Bruno Decinti | Desarrollo |
 | Alessandro Nava | Desarrollo |
 
-> Pendiente: completar el apellido de Bruno y la distribución de tareas definitiva.
+Ambos integrantes comparten el mismo rol: desarrollo de la aplicación.
 
 ## Funcionalidades implementadas
 
