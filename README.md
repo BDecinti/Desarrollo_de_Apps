@@ -9,10 +9,9 @@ Permite a profesionales y estudiantes buscar, filtrar y consultar soluciones con
 | Nombre | Rol |
 |--------|-----|
 | Bruno D. | Desarrollo |
-| _Nombre Apellido_ | _Completar_ |
-| _Nombre Apellido_ | _Completar_ |
+| Alessandro Nava | Desarrollo |
 
-> Completar con los nombres completos de todos los integrantes del equipo.
+> Pendiente: completar el apellido de Bruno y la distribución de tareas definitiva.
 
 ## Funcionalidades implementadas
 
@@ -30,10 +29,11 @@ Permite a profesionales y estudiantes buscar, filtrar y consultar soluciones con
 - **Formularios validados** (inicio de sesión y registro) con retroalimentación visual por campo: ícono de error/éxito, mensaje bajo el campo, indicador de fortaleza de contraseña y animación de "sacudida" al enviar con errores.
 - **Foto de perfil con la cámara** (recurso nativo 1): se solicita el permiso en tiempo de ejecución y la foto se guarda en el almacenamiento interno de la app.
 - **Zona climática con la ubicación** (recurso nativo 2): en *Muebles* se detecta la zona de Chile del usuario (una sola lectura de ubicación) y se filtran las maderas recomendadas según su clima.
+- **Clima actual desde una API externa (Retrofit + Open-Meteo)**: con las coordenadas detectadas se consulta temperatura, humedad, lluvia y viento, y la app muestra un consejo para trabajar la madera según esas condiciones. Si no hay internet, la app sigue funcionando con la zona climática local.
 - Además se usan **Intent de compartir** y **feedback háptico** en el detalle de ficha.
 - **Animaciones**: transiciones direccionales entre pestañas, entrada/salida deslizante del detalle, corazón de favorito con rebote, reordenamiento animado de listas, mensajes de error con expansión/fundido y banner de bienvenida temporal (4,5 s).
 - Arquitectura **MVVM** (ViewModel + `StateFlow`), UI con **Jetpack Compose** y Material 3.
-- Pruebas unitarias del ViewModel, de la integridad de los datos de prueba y de la lógica de dominio (validaciones, hash de contraseñas, zonas climáticas, búsqueda, recomendador y cálculos simulados).
+- Pruebas unitarias (62) del ViewModel, de la capa de red con servidor simulado (MockWebServer), de la integridad de los datos de prueba y de la lógica de dominio (validaciones, hash de contraseñas, zonas climáticas, búsqueda, recomendador y cálculos simulados).
 
 ## Arquitectura y estructura del proyecto
 
@@ -41,12 +41,14 @@ Permite a profesionales y estudiantes buscar, filtrar y consultar soluciones con
 app/src/main/java/com/example/myapplication/
 ├── data/
 │   ├── local/        PreferencesManager, UserStorage, ProfilePhotoStorage   (persistencia local)
+│   ├── remote/       WeatherApi (Retrofit), WeatherRepository               (API externa Open-Meteo)
 │   ├── models/       FichaModels                                           (modelos de datos)
 │   └── repository/   FichaRepository, AuthRepository                       (acceso a datos)
 ├── domain/           Lógica pura, sin dependencias de Android y con tests
 │   ├── validation/   FormValidators, ValidationResult
 │   ├── security/     PasswordHasher
 │   ├── climate/      ClimateZone
+│   ├── weather/      ConsejoMaderaPolicy (consejo según el clima)
 │   ├── ficha/        DesempenoParser, BuscadorFichas
 │   ├── recommendation/ FichaRecommender (asistente simulado)
 │   └── tools/        CalculosSimulados (herramientas de cálculo)
@@ -66,6 +68,7 @@ Las reglas de validación viven en `domain/validation/FormValidators` y el estad
 |---------|---------|--------------|
 | Cámara | `CAMERA` (en tiempo de ejecución) + `FileProvider` | Inicio → avatar del perfil → foto de perfil |
 | Ubicación | `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` (en tiempo de ejecución) | Muebles → tarjeta de zona climática |
+| Internet (API externa) | `INTERNET` (permiso normal, sin diálogo) | Muebles → clima actual de la zona |
 | Compartir | — (Intent del sistema) | Detalle de ficha |
 | Vibración háptica | — | Detalle de ficha |
 
@@ -82,6 +85,37 @@ Se pueden usar también las cuentas creadas desde la pantalla *Crear cuenta*.
 | arquitecto | diseno2026 |
 | builder | patio2026 |
 
+## API externa (Retrofit)
+
+Se consume **Open-Meteo** (`https://api.open-meteo.com/`), una API pública sin clave.
+
+| Elemento | Detalle |
+|----------|---------|
+| Endpoint | `GET v1/forecast?latitude=..&longitude=..&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m` |
+| Cliente | `data/remote/WeatherApi.kt` (Retrofit + Gson) |
+| Repositorio | `data/remote/WeatherRepository.kt`: convierte el DTO en `ClimaActual` y traduce los fallos (sin red, HTTP, JSON inválido) a `Result` |
+| Estado en la UI | `WeatherState` (Idle / Loading / Success / Error) en `DisenaMaderaViewModel` |
+| Lógica de negocio | `domain/weather/ConsejoMaderaPolicy`: humedad ≥ 75 % o lluvia = precaución; ≤ 30 % = riesgo de grietas |
+
+La llamada nunca bloquea la interfaz (corrutina en `viewModelScope`) y un fallo de red no rompe la pantalla.
+
+## APK firmado (release)
+
+1. La clave está en `app/keystore/disena-madera.jks` (alias `disena_madera`).
+2. Las contraseñas **no se versionan**: se guardan en `app/keystore.properties` (copiar `keystore.properties.example` y completar).
+3. `app/build.gradle.kts` define `signingConfigs.release`, que lee ese archivo, y `buildTypes.release` lo usa.
+4. Generar el APK:
+   ```bash
+   cd MyApplication
+   ./gradlew assembleRelease      # en Windows: gradlew.bat assembleRelease
+   ```
+5. Resultado: `app/build/outputs/apk/release/app-release.apk`.
+6. Verificar la firma: `apksigner verify --verbose --print-certs app-release.apk` (en `Android/Sdk/build-tools/<versión>/`).
+
+Para crear una clave nueva: `keytool -genkeypair -v -keystore app/keystore/disena-madera.jks -alias disena_madera -keyalg RSA -keysize 2048 -validity 10000`.
+
+> Esta clave es solo académica; para publicar en Google Play habría que generar una propia y mantenerla privada.
+
 ## Planificación y trabajo en equipo
 
 - Tablero Trello: _pegar aquí el enlace del tablero_
@@ -89,12 +123,12 @@ Se pueden usar también las cuentas creadas desde la pantalla *Crear cuenta*.
 
 ## Tecnologías
 
-Kotlin, Jetpack Compose, Material 3, Coroutines/StateFlow, Android ViewModel, SharedPreferences, FileProvider, LocationManager. `minSdk 24`, `targetSdk 36`.
+Kotlin, Jetpack Compose, Material 3, Coroutines/StateFlow, Android ViewModel, **Retrofit + Gson**, SharedPreferences, FileProvider, LocationManager. Tests con JUnit, MockWebServer y kotlinx-coroutines-test. `minSdk 24`, `targetSdk 35`.
 
 ## Pasos para ejecutar
 
 ### Requisitos
-- Android Studio (versión reciente) con Android SDK 36 instalado.
+- Android Studio (versión reciente) con Android SDK 35 instalado.
 - JDK 17 o superior (incluido con Android Studio).
 - Un emulador Android (API 24+) o un dispositivo físico con depuración USB activada.
 
