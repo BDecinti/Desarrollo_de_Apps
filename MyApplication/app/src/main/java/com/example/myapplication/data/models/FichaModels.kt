@@ -83,3 +83,11 @@ data class Usuario(
     val historialBusquedas: List<String>,
     val sugerenciasPersonalizadas: List<SugerenciaPersonalizada>
 )
+
+/** Clima actual obtenido desde la API externa (Open-Meteo). */
+data class ClimaActual(
+    val temperaturaC: Double,
+    val humedadPct: Int,
+    val precipitacionMm: Double,
+    val vientoKmh: Double
+)

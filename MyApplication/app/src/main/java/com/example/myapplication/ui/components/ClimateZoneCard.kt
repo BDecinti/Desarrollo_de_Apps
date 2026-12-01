@@ -44,6 +44,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.device.rememberLocationAction
 import com.example.myapplication.domain.climate.ClimateZone
+import com.example.myapplication.domain.weather.ConsejoMaderaPolicy
+import com.example.myapplication.domain.weather.NivelRiesgo
+import com.example.myapplication.ui.viewmodel.WeatherState
 
 /**
  * Tarjeta que usa el recurso nativo de UBICACIÓN para detectar la zona climática del usuario
@@ -52,6 +55,7 @@ import com.example.myapplication.domain.climate.ClimateZone
 @Composable
 fun ClimateZoneCard(
     zone: ClimateZone?,
+    weather: WeatherState,
     activeClimateFilter: String,
     onLocationDetected: (latitude: Double, longitude: Double) -> Boolean,
     onApplyZoneFilter: (ClimateZone) -> Unit,
@@ -123,6 +127,8 @@ fun ClimateZoneCard(
                 }
             }
 
+            WeatherSection(weather)
+
             AnimatedVisibility(
                 visible = message != null,
                 enter = fadeIn() + expandVertically(),
@@ -176,4 +182,47 @@ private fun zoneIcon(zone: ClimateZone?): ImageVector = when (zone) {
     ClimateZone.TEMPLADO -> Icons.Default.Home
     ClimateZone.HUMEDO -> Icons.Default.WaterDrop
     null -> Icons.Default.Place
+}
+
+/** Clima actual obtenido de la API externa (Open-Meteo) y consejo para trabajar la madera. */
+@Composable
+private fun WeatherSection(weather: WeatherState) {
+    AnimatedVisibility(
+        visible = weather !is WeatherState.Idle,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically()
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            when (weather) {
+                is WeatherState.Loading -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    Text("Consultando el clima actual...", style = MaterialTheme.typography.bodySmall)
+                }
+                is WeatherState.Success -> {
+                    val clima = weather.clima
+                    val consejo = ConsejoMaderaPolicy.evaluar(clima)
+                    Text(
+                        text = "Ahora: ${"%.1f".format(clima.temperaturaC)} °C · humedad ${clima.humedadPct} % · " +
+                            "lluvia ${"%.1f".format(clima.precipitacionMm)} mm · viento ${"%.0f".format(clima.vientoKmh)} km/h",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Text(
+                        text = "${consejo.nivel.etiqueta}: ${consejo.mensaje}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (consejo.nivel == NivelRiesgo.ALTO) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                is WeatherState.Error -> Text(
+                    text = "Clima no disponible (${weather.mensaje}). Las recomendaciones por zona siguen activas.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                WeatherState.Idle -> Unit
+            }
+        }
+    }
 }

@@ -41,6 +41,7 @@ import com.example.myapplication.data.models.RecomendacionMadera
 import com.example.myapplication.data.repository.FichaRepository
 import com.example.myapplication.domain.climate.ClimateZone
 import com.example.myapplication.ui.components.ClimateZoneCard
+import com.example.myapplication.ui.viewmodel.WeatherState
 import com.example.myapplication.ui.components.EmptyState
 
 /**
@@ -51,6 +52,7 @@ import com.example.myapplication.ui.components.EmptyState
 @Composable
 fun ConstruccionesBasicasScreen(
     climateZone: ClimateZone?,
+    weather: WeatherState,
     onLocationDetected: (latitude: Double, longitude: Double) -> Boolean,
     scrollState: ScrollState = rememberScrollState()
 ) {
@@ -120,6 +122,7 @@ fun ConstruccionesBasicasScreen(
         // --- 1.b ZONA CLIMÁTICA (recurso nativo: ubicación) ---
         ClimateZoneCard(
             zone = climateZone,
+            weather = weather,
             activeClimateFilter = selectedClimaFilter,
             onLocationDetected = onLocationDetected,
             onApplyZoneFilter = { selectedClimaFilter = it.label }

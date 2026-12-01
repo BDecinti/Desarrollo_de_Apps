@@ -6,7 +6,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.data.local.PreferencesManager
 import com.example.myapplication.data.local.ProfilePhotoStorage
+import com.example.myapplication.data.models.ClimaActual
 import com.example.myapplication.data.models.FichaTecnica
+import com.example.myapplication.data.remote.WeatherRepository
 import com.example.myapplication.data.models.Usuario
 import com.example.myapplication.data.repository.AuthRepository
 import com.example.myapplication.data.repository.FichaRepository
@@ -35,6 +37,14 @@ object Tabs {
     const val FAVORITOS = 4
 }
 
+/** Estado de la consulta a la API externa de clima (Open-Meteo). */
+sealed interface WeatherState {
+    data object Idle : WeatherState
+    data object Loading : WeatherState
+    data class Success(val clima: ClimaActual) : WeatherState
+    data class Error(val mensaje: String) : WeatherState
+}
+
 /** Filtros rápidos que se pueden aplicar desde los chips de una ficha. */
 enum class TipoFiltro { CATEGORIA, SISTEMA, MATERIAL, APLICACION }
 
@@ -55,6 +65,7 @@ data class DisenaMaderaUiState(
     val welcomeMessage: String? = null,
     val profilePhoto: Bitmap? = null,
     val climateZone: ClimateZone? = null,
+    val weather: WeatherState = WeatherState.Idle,
     // Navegación transversal a normativa y herramientas
     val selectedNormativaId: String? = null,
     val selectedHerramientaId: String? = null,
@@ -85,7 +96,9 @@ data class DisenaMaderaUiState(
 class DisenaMaderaViewModel @JvmOverloads constructor(
     application: Application,
     /** Permite inyectar un scope en tests JVM; en la app se usa viewModelScope. */
-    sharingScope: CoroutineScope? = null
+    sharingScope: CoroutineScope? = null,
+    /** Cliente de la API externa de clima; inyectable para probar sin red. */
+    private val weatherRepository: WeatherRepository = WeatherRepository()
 ) : AndroidViewModel(application) {
 
     companion object {
@@ -409,7 +422,24 @@ class DisenaMaderaViewModel @JvmOverloads constructor(
         val zone = ClimateZone.fromCoordinates(latitude, longitude) ?: return false
         prefsManager?.saveClimateZoneLabel(zone.label)
         _uiState.update { it.copy(climateZone = zone) }
+        cargarClima(latitude, longitude)
         return true
+    }
+
+    /** Consulta la API externa (Retrofit) y publica el resultado sin bloquear la UI. */
+    fun cargarClima(latitude: Double, longitude: Double) {
+        _uiState.update { it.copy(weather = WeatherState.Loading) }
+        viewModelScope.launch {
+            val result = weatherRepository.getClima(latitude, longitude)
+            _uiState.update {
+                it.copy(
+                    weather = result.fold(
+                        onSuccess = { clima -> WeatherState.Success(clima) },
+                        onFailure = { e -> WeatherState.Error(e.message ?: "No se pudo obtener el clima") }
+                    )
+                )
+            }
+        }
     }
 
     fun clearWelcomeMessage() {

@@ -363,6 +363,7 @@ fun MainAppScreen(
                             )
                             Tabs.MUEBLES -> ConstruccionesBasicasScreen(
                                 climateZone = uiState.climateZone,
+                                weather = uiState.weather,
                                 onLocationDetected = { lat, lon -> viewModel.onLocationDetected(lat, lon) },
                                 scrollState = mueblesScroll
                             )
