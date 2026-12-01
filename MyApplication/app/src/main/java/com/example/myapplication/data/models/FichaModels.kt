@@ -16,7 +16,11 @@ data class FichaTecnica(
     val normativaRelacionada: List<String>,
     val documentoPdfNombre: String,
     val esDestacado: Boolean = false,
-    val esFavorito: Boolean = false
+    val esFavorito: Boolean = false,
+    // Relaciones navegables (ids de NormativaItem, HerramientaCalculo y otras FichaTecnica)
+    val normativaIds: List<String> = emptyList(),
+    val herramientaIds: List<String> = emptyList(),
+    val relacionadasIds: List<String> = emptyList()
 )
 
 data class CategoriaItem(

@@ -47,7 +47,7 @@ object LocationFetcher {
             LocationManagerCompat.getCurrentLocation(
                 manager,
                 provider,
-                null,
+                null as android.os.CancellationSignal?,
                 ContextCompat.getMainExecutor(context)
             ) { location -> onResult(location) }
         } catch (_: SecurityException) {

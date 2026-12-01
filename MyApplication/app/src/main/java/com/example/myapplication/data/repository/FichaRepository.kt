@@ -11,48 +11,46 @@ import com.example.myapplication.data.models.Usuario
 
 object FichaRepository {
 
-    val categorias = listOf(
-        CategoriaItem("cat_1", "Estructuras", "Elementos soportantes principales de edificación", 3),
-        CategoriaItem("cat_2", "Cerramientos", "Muros divisorios, perimetrales y tabiquería", 2),
-        CategoriaItem("cat_3", "Entrepisos", "Soluciones de pisos intermedios y losas livianas", 1),
-        CategoriaItem("cat_4", "Techumbres", "Estructuras de cubierta y cielos aislados", 1),
-        CategoriaItem("cat_5", "Revestimientos", "Soluciones de fachada ventilada y acabado exterior", 1)
+    private val categoriasBase = listOf(
+        CategoriaItem("cat_1", "Estructuras", "Elementos soportantes principales de edificación", 0),
+        CategoriaItem("cat_2", "Cerramientos", "Muros divisorios, perimetrales y tabiquería", 0),
+        CategoriaItem("cat_3", "Entrepisos", "Soluciones de pisos intermedios y losas livianas", 0),
+        CategoriaItem("cat_4", "Techumbres", "Estructuras de cubierta y cielos aislados", 0),
+        CategoriaItem("cat_5", "Revestimientos", "Soluciones de fachada ventilada y acabado exterior", 0)
     )
 
-    val sistemasConstructivos = listOf(
-        "Todos",
-        "Marco Plataforma",
-        "CLT (Madera Contralaminada)",
-        "Madera Laminada Encolada (MLE)",
-        "Poste y Viga"
-    )
+    // Las listas derivadas se calculan desde las fichas: así nunca quedan opciones de filtro sin resultados
+    // ni conteos desactualizados al agregar nuevas fichas.
+    val categorias: List<CategoriaItem> by lazy {
+        categoriasBase.map { cat -> cat.copy(cantidadFichas = fichasMuestra.count { it.categoria == cat.nombre }) }
+    }
 
-    val materiales = listOf(
-        "Todos",
-        "Pino Radiata Impregnado",
-        "CLT 5 Capas",
-        "CLT 3 Capas",
-        "MLE Pino Radiata",
-        "Viguetas I-Joist / Pino",
-        "Pino Radiata Termotratado",
-        "Lenga (Nativa)",
-        "Roble",
-        "Cedro / Teca",
-        "Pino Oregón",
-        "Raulí / Coigüe",
-        "Terciado Enchapado / MDF"
-    )
+    val sistemasConstructivos: List<String> by lazy {
+        listOf(TODOS) + fichasMuestra.map { it.sistemaConstructivo }.distinct().sorted()
+    }
 
-    val aplicaciones = listOf(
-        "Todas",
-        "Muro Exterior",
-        "Muro Divisorio",
-        "Muro Estructural / Muro Exterior",
-        "Techumbre / Vigas",
-        "Entrepiso",
-        "Cubierta",
-        "Tabique Interior"
-    )
+    val materiales: List<String> by lazy {
+        listOf(TODOS) + fichasMuestra.map { it.material }.distinct().sorted()
+    }
+
+    val aplicaciones: List<String> by lazy {
+        listOf(TODAS) + fichasMuestra.map { it.aplicacion }.distinct().sorted()
+    }
+
+    const val TODOS = "Todos"
+    const val TODAS = "Todas"
+
+    fun fichaById(id: String): FichaTecnica? = fichasMuestra.firstOrNull { it.id == id }
+    fun normativaById(id: String): NormativaItem? = normativas.firstOrNull { it.id == id }
+    fun herramientaById(id: String): HerramientaCalculo? = herramientas.firstOrNull { it.id == id }
+
+    /** Fichas que citan una normativa (relación inversa normativa -> soluciones). */
+    fun fichasConNormativa(normativaId: String): List<FichaTecnica> =
+        fichasMuestra.filter { normativaId in it.normativaIds }
+
+    /** Fichas donde se aplica una herramienta (relación inversa herramienta -> soluciones). */
+    fun fichasConHerramienta(herramientaId: String): List<FichaTecnica> =
+        fichasMuestra.filter { herramientaId in it.herramientaIds }
 
     val fichasMuestra = listOf(
         FichaTecnica(
@@ -70,7 +68,10 @@ object FichaRepository {
             dimensionesEstandard = "Pie derechos 2x4\" a 40cm eje, lana mineral 80mm",
             normativaRelacionada = listOf("NCh 1198 (Diseño Estructural)", "OGUC Art. 4.1.10 (Térmico)", "NCh 935/1 (Fuego)"),
             documentoPdfNombre = "FT_EST_001_Marco_Plataforma.pdf",
-            esDestacado = true
+            esDestacado = true,
+            normativaIds = listOf("norm_1", "norm_2", "norm_3"),
+            herramientaIds = listOf("herr_1"),
+            relacionadasIds = listOf("ft_015", "ft_002", "ft_007")
         ),
         FichaTecnica(
             id = "ft_002",
@@ -87,7 +88,10 @@ object FichaRepository {
             dimensionesEstandard = "Doble marco 2x4\" desfasado 10mm, lana de vidrio 100mm x2",
             normativaRelacionada = listOf("NCh 935/1 (Resistencia al Fuego)", "NCh 352 (Acústica)", "OGUC Art. 4.3.3"),
             documentoPdfNombre = "FT_CER_002_Cortafuego_F90.pdf",
-            esDestacado = true
+            esDestacado = true,
+            normativaIds = listOf("norm_3", "norm_4"),
+            herramientaIds = listOf(),
+            relacionadasIds = listOf("ft_001", "ft_014")
         ),
         FichaTecnica(
             id = "ft_003",
@@ -104,7 +108,10 @@ object FichaRepository {
             dimensionesEstandard = "Ancho hasta 3.0m, Largo hasta 12.0m, Espesor 100mm",
             normativaRelacionada = listOf("PR NCh 3600 (CLT)", "NCh 1198 Anexo F", "OGUC Art. 5.1.22"),
             documentoPdfNombre = "FT_CLT_001_Panel_Muro.pdf",
-            esDestacado = true
+            esDestacado = true,
+            normativaIds = listOf("norm_7", "norm_1", "norm_3"),
+            herramientaIds = listOf("herr_3"),
+            relacionadasIds = listOf("ft_008", "ft_009")
         ),
         FichaTecnica(
             id = "ft_004",
@@ -121,7 +128,10 @@ object FichaRepository {
             dimensionesEstandard = "Escuadrías variables desde 90x240mm hasta 200x800mm",
             normativaRelacionada = listOf("NCh 2148 (MLE Requisitos)", "NCh 2150 (MLE Inspección)", "NCh 1198"),
             documentoPdfNombre = "FT_MLE_001_Viga_Laminada.pdf",
-            esDestacado = false
+            esDestacado = false,
+            normativaIds = listOf("norm_6", "norm_1", "norm_3"),
+            herramientaIds = listOf("herr_2", "herr_3"),
+            relacionadasIds = listOf("ft_010", "ft_011")
         ),
         FichaTecnica(
             id = "ft_005",
@@ -138,7 +148,10 @@ object FichaRepository {
             dimensionesEstandard = "Viguetas H=241mm @ 40cm/60cm eje",
             normativaRelacionada = listOf("NCh 1198 (Cálculo entrepisos)", "OGUC 4.1.10", "NCh 352"),
             documentoPdfNombre = "FT_ENT_001_Entrepiso_IJoist.pdf",
-            esDestacado = false
+            esDestacado = false,
+            normativaIds = listOf("norm_1", "norm_2", "norm_4"),
+            herramientaIds = listOf("herr_1"),
+            relacionadasIds = listOf("ft_016", "ft_009")
         ),
         FichaTecnica(
             id = "ft_006",
@@ -155,7 +168,10 @@ object FichaRepository {
             dimensionesEstandard = "Pendiente 15° - 35°, escuadrías 2x3\" / 2x4\"",
             normativaRelacionada = listOf("NCh 1198", "OGUC Art. 4.1.10 Zona 1 a 7"),
             documentoPdfNombre = "FT_TEC_001_Cercha_Ventilada.pdf",
-            esDestacado = false
+            esDestacado = false,
+            normativaIds = listOf("norm_1", "norm_2"),
+            herramientaIds = listOf("herr_1"),
+            relacionadasIds = listOf("ft_012", "ft_011")
         ),
         FichaTecnica(
             id = "ft_007",
@@ -172,7 +188,10 @@ object FichaRepository {
             dimensionesEstandard = "Perfil 1x4\" a traslape o tinglado",
             normativaRelacionada = listOf("NCh 789/1 (Durabilidad)", "OGUC Art. 4.1.10"),
             documentoPdfNombre = "FT_REV_001_Fachada_Termotratada.pdf",
-            esDestacado = false
+            esDestacado = false,
+            normativaIds = listOf("norm_5", "norm_2"),
+            herramientaIds = listOf("herr_1"),
+            relacionadasIds = listOf("ft_013", "ft_001")
         ),
         FichaTecnica(
             id = "ft_008",
@@ -189,7 +208,170 @@ object FichaRepository {
             dimensionesEstandard = "Espesor 60mm (20-20-20mm), Altura 2.60m a 3.00m",
             normativaRelacionada = listOf("PR NCh 3600", "NCh 1198"),
             documentoPdfNombre = "FT_CLT_002_Muro_3Capas.pdf",
-            esDestacado = false
+            esDestacado = false,
+            normativaIds = listOf("norm_7", "norm_1", "norm_4"),
+            herramientaIds = listOf("herr_3"),
+            relacionadasIds = listOf("ft_003", "ft_014")
+        ),
+        FichaTecnica(
+            id = "ft_009",
+            codigo = "FT-CLT-003",
+            titulo = "Losa de Entrepiso CLT 5 Capas (160mm) con Sobrelosa Seca",
+            categoria = "Entrepisos",
+            sistemaConstructivo = "CLT (Madera Contralaminada)",
+            material = "CLT 5 Capas",
+            aplicacion = "Entrepiso",
+            descripcion = "Losa masiva de CLT de 160mm apoyada sobre muros CLT o vigas MLE. Incorpora lámina anti-impacto, sobrelosa seca de fibrocemento y cielo suspendido opcional para paso de instalaciones.",
+            resistenciaFuego = "F-60",
+            aislacionTermica = "U = 0.45 W/m²K",
+            aislacionAcustica = "STC 54 dB / Ln,w 60 dB",
+            dimensionesEstandard = "Paneles de 2.40m x hasta 12.0m, espesor 160mm (5 x 32mm)",
+            normativaRelacionada = listOf("PR NCh 3600 (CLT)", "NCh 352 (Acústica)", "NCh 935/1 (Fuego)"),
+            documentoPdfNombre = "FT_CLT_003_Losa_Entrepiso.pdf",
+            esDestacado = false,
+            normativaIds = listOf("norm_7", "norm_4", "norm_3"),
+            herramientaIds = listOf("herr_3"),
+            relacionadasIds = listOf("ft_003", "ft_005", "ft_016")
+        ),
+        FichaTecnica(
+            id = "ft_010",
+            codigo = "FT-MLE-002",
+            titulo = "Pórtico Poste y Viga MLE con Conectores Metálicos",
+            categoria = "Estructuras",
+            sistemaConstructivo = "Poste y Viga",
+            material = "MLE Pino Radiata",
+            aplicacion = "Estructura Soportante",
+            descripcion = "Estructura de pilares y vigas de madera laminada encolada unidas con placas y pernos ocultos. Permite plantas libres y grandes ventanales en viviendas y equipamiento.",
+            resistenciaFuego = "F-60 (Sección sobredimensionada)",
+            aislacionTermica = "No aplica (Elemento puntual)",
+            aislacionAcustica = "No aplica",
+            dimensionesEstandard = "Pilares 140x140mm a 200x200mm, vigas hasta 8.0m de luz",
+            normativaRelacionada = listOf("NCh 2148 (MLE)", "NCh 1198", "NCh 433 (Diseño Sísmico)"),
+            documentoPdfNombre = "FT_MLE_002_Portico_Poste_Viga.pdf",
+            esDestacado = false,
+            normativaIds = listOf("norm_6", "norm_1", "norm_8"),
+            herramientaIds = listOf("herr_2", "herr_3"),
+            relacionadasIds = listOf("ft_004", "ft_011")
+        ),
+        FichaTecnica(
+            id = "ft_011",
+            codigo = "FT-TEC-002",
+            titulo = "Cubierta de Vigas MLE a la Vista con Entablado y Aislación",
+            categoria = "Techumbres",
+            sistemaConstructivo = "Madera Laminada Encolada (MLE)",
+            material = "MLE Pino Radiata",
+            aplicacion = "Cubierta",
+            descripcion = "Cubierta con vigas MLE vistas desde el interior, entablado machihembrado, barrera de vapor, aislación de poliestireno 100mm y cubierta metálica sobre costaneras.",
+            resistenciaFuego = "F-30",
+            aislacionTermica = "U = 0.28 W/m²K",
+            aislacionAcustica = "STC 44 dB",
+            dimensionesEstandard = "Vigas 90x270mm @ 1.20m, entablado 1x5\"",
+            normativaRelacionada = listOf("NCh 2148 (MLE)", "OGUC Art. 4.1.10"),
+            documentoPdfNombre = "FT_TEC_002_Cubierta_MLE_Vista.pdf",
+            esDestacado = false,
+            normativaIds = listOf("norm_6", "norm_2"),
+            herramientaIds = listOf("herr_1", "herr_2"),
+            relacionadasIds = listOf("ft_004", "ft_006", "ft_012")
+        ),
+        FichaTecnica(
+            id = "ft_012",
+            codigo = "FT-TEC-003",
+            titulo = "Techumbre de Paneles SIP OSB/EPS 162mm",
+            categoria = "Techumbres",
+            sistemaConstructivo = "Paneles SIP",
+            material = "Panel SIP OSB / EPS",
+            aplicacion = "Cubierta",
+            descripcion = "Paneles estructurales aislados (SIP) compuestos por dos placas OSB 11.1mm y núcleo de poliestireno expandido. Montaje rápido y alta eficiencia térmica.",
+            resistenciaFuego = "F-15",
+            aislacionTermica = "U = 0.22 W/m²K",
+            aislacionAcustica = "STC 38 dB",
+            dimensionesEstandard = "Paneles 1.22m x 2.44m a 4.88m, espesor 162mm",
+            normativaRelacionada = listOf("OGUC Art. 4.1.10", "NCh 935/1 (Fuego)"),
+            documentoPdfNombre = "FT_TEC_003_Techumbre_SIP.pdf",
+            esDestacado = true,
+            normativaIds = listOf("norm_2", "norm_3"),
+            herramientaIds = listOf("herr_1"),
+            relacionadasIds = listOf("ft_006", "ft_011")
+        ),
+        FichaTecnica(
+            id = "ft_013",
+            codigo = "FT-REV-002",
+            titulo = "Revestimiento Tinglado de Pino Impregnado CCA",
+            categoria = "Revestimientos",
+            sistemaConstructivo = "Marco Plataforma",
+            material = "Pino Radiata Impregnado",
+            aplicacion = "Muro Exterior",
+            descripcion = "Revestimiento exterior de tablas traslapadas horizontales de pino impregnado, sobre fieltro hidrófugo y listones verticales que generan cámara de aire.",
+            resistenciaFuego = "F-15",
+            aislacionTermica = "U = 0.48 W/m²K",
+            aislacionAcustica = "STC 38 dB",
+            dimensionesEstandard = "Tablas 1x6\" con traslapo mínimo 25mm",
+            normativaRelacionada = listOf("NCh 789/1 (Durabilidad)", "OGUC Art. 4.1.10"),
+            documentoPdfNombre = "FT_REV_002_Tinglado_Impregnado.pdf",
+            esDestacado = false,
+            normativaIds = listOf("norm_5", "norm_2"),
+            herramientaIds = listOf("herr_1"),
+            relacionadasIds = listOf("ft_007", "ft_001")
+        ),
+        FichaTecnica(
+            id = "ft_014",
+            codigo = "FT-CER-003",
+            titulo = "Tabique Interior Marco 2x3\" con Placa de Yeso Cartón",
+            categoria = "Cerramientos",
+            sistemaConstructivo = "Marco Plataforma",
+            material = "Pino Radiata Seco Cepillado",
+            aplicacion = "Tabique Interior",
+            descripcion = "Tabique liviano no estructural para división de recintos dentro de una misma vivienda. Pie derechos 2x3\" con lana de vidrio 50mm y placa de yeso cartón 10mm por cara.",
+            resistenciaFuego = "F-15",
+            aislacionTermica = "U = 0.60 W/m²K",
+            aislacionAcustica = "STC 42 dB",
+            dimensionesEstandard = "Pie derechos 2x3\" a 60cm eje, espesor total 92mm",
+            normativaRelacionada = listOf("NCh 352 (Acústica)", "NCh 935/1 (Fuego)"),
+            documentoPdfNombre = "FT_CER_003_Tabique_Interior.pdf",
+            esDestacado = false,
+            normativaIds = listOf("norm_4", "norm_3"),
+            herramientaIds = emptyList(),
+            relacionadasIds = listOf("ft_008", "ft_002")
+        ),
+        FichaTecnica(
+            id = "ft_015",
+            codigo = "FT-EST-002",
+            titulo = "Muro Arriostrado Sísmico Marco Plataforma con OSB 11.1mm",
+            categoria = "Estructuras",
+            sistemaConstructivo = "Marco Plataforma",
+            material = "Pino Radiata Impregnado",
+            aplicacion = "Muro Estructural / Muro Exterior",
+            descripcion = "Muro de corte con placa OSB estructural clavada según patrón de diseño, anclajes hold-down y solera de amarre. Diseñado para resistir cargas sísmicas en viviendas de 1 a 3 pisos.",
+            resistenciaFuego = "F-30",
+            aislacionTermica = "U = 0.38 W/m²K",
+            aislacionAcustica = "STC 46 dB",
+            dimensionesEstandard = "Pie derechos 2x4\" a 40cm eje, OSB 11.1mm, clavos 2 1/2\" @ 10cm borde",
+            normativaRelacionada = listOf("NCh 1198", "NCh 433 (Diseño Sísmico)", "NCh 935/1 (Fuego)"),
+            documentoPdfNombre = "FT_EST_002_Muro_Arriostrado.pdf",
+            esDestacado = true,
+            normativaIds = listOf("norm_1", "norm_8", "norm_3"),
+            herramientaIds = listOf("herr_1"),
+            relacionadasIds = listOf("ft_001", "ft_003")
+        ),
+        FichaTecnica(
+            id = "ft_016",
+            codigo = "FT-ENT-002",
+            titulo = "Entrepiso Envigado de Pino 2x10\" con Sobrelosa Liviana",
+            categoria = "Entrepisos",
+            sistemaConstructivo = "Marco Plataforma",
+            material = "Pino Radiata Seco Cepillado",
+            aplicacion = "Entrepiso",
+            descripcion = "Entrepiso tradicional de vigas de pino 2x10\" con OSB 15mm, membrana acústica y sobrelosa de mortero liviano de 30mm para mejorar el aislamiento a ruido de impacto.",
+            resistenciaFuego = "F-30",
+            aislacionTermica = "U = 0.42 W/m²K",
+            aislacionAcustica = "STC 50 dB / Ln,w 62 dB",
+            dimensionesEstandard = "Vigas 2x10\" @ 40cm, luz máxima recomendada 4.20m",
+            normativaRelacionada = listOf("NCh 1198", "NCh 352 (Acústica)"),
+            documentoPdfNombre = "FT_ENT_002_Entrepiso_Envigado.pdf",
+            esDestacado = false,
+            normativaIds = listOf("norm_1", "norm_4"),
+            herramientaIds = emptyList(),
+            relacionadasIds = listOf("ft_005", "ft_009")
         )
     )
 
@@ -225,6 +407,38 @@ object FichaRepository {
             descripcion = "Establece valores mínimos de índice de reducción acústica STC para muros medianeros y entrepisos.",
             categoria = "Aislamiento Acústico",
             enlaceDocumento = "NCh352_Acustica.pdf"
+        ),
+        NormativaItem(
+            id = "norm_5",
+            codigo = "NCh 789/1",
+            titulo = "Maderas - Clasificación de Durabilidad Natural",
+            descripcion = "Clasifica las especies madereras según su resistencia natural a hongos e insectos y orienta el uso de preservantes en exteriores.",
+            categoria = "Durabilidad",
+            enlaceDocumento = "NCh789_1_Durabilidad.pdf"
+        ),
+        NormativaItem(
+            id = "norm_6",
+            codigo = "NCh 2148",
+            titulo = "Madera Laminada Encolada Estructural - Requisitos",
+            descripcion = "Define requisitos de fabricación, adhesivos, grados y control de calidad para elementos MLE de uso estructural.",
+            categoria = "Diseño Estructural",
+            enlaceDocumento = "NCh2148_MLE.pdf"
+        ),
+        NormativaItem(
+            id = "norm_7",
+            codigo = "PR NCh 3600",
+            titulo = "Madera Contralaminada (CLT) - Requisitos y Ensayos",
+            descripcion = "Proyecto de norma que establece requisitos de producción, clasificación y diseño de paneles de madera contralaminada.",
+            categoria = "Diseño Estructural",
+            enlaceDocumento = "PR_NCh3600_CLT.pdf"
+        ),
+        NormativaItem(
+            id = "norm_8",
+            codigo = "NCh 433",
+            titulo = "Diseño Sísmico de Edificios",
+            descripcion = "Establece los requisitos mínimos de diseño sísmico. Para madera define factores de modificación de respuesta según el sistema estructural.",
+            categoria = "Diseño Sísmico",
+            enlaceDocumento = "NCh433_Sismico.pdf"
         )
     )
 

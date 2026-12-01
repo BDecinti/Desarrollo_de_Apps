@@ -1,4 +1,6 @@
 package com.example.myapplication
 
-class MiApp {
-}
+import android.app.Application
+
+
+class MiApp : Application()
