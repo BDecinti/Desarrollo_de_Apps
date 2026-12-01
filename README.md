@@ -16,9 +16,13 @@ Permite a profesionales y estudiantes buscar, filtrar y consultar soluciones con
 
 ## Funcionalidades implementadas
 
-- **Inicio**: buscador, categorías rápidas y fichas destacadas.
-- **Catálogo**: listado de fichas técnicas con búsqueda por texto y filtros por categoría, sistema constructivo, material y aplicación (con chips removibles y opción de limpiar filtros).
-- **Detalle de ficha**: vista completa de cada solución constructiva.
+- **Inicio**: buscador, acceso al asistente, historial ("Continúa donde quedaste"), categorías y fichas destacadas.
+- **Catálogo**: 16 fichas de prueba con búsqueda tolerante (sin importar tildes ni mayúsculas, todas las palabras), categorías rápidas y filtros por sistema constructivo, material y aplicación. Las opciones de filtro y los conteos se calculan desde los datos.
+- **Detalle de ficha**: desempeño (fuego, térmico, acústico), datos técnicos y **navegación transversal**: normativa asociada, herramientas de cálculo y soluciones relacionadas. Los atributos (sistema, material, aplicación) filtran el catálogo al tocarlos. El botón atrás vuelve a la ficha anterior.
+- **Comparador**: selecciona 2 o 3 fichas y compáralas lado a lado; se destaca el mejor valor de cada indicador.
+- **Asistente de recomendación (simulado)**: el usuario indica qué necesita resolver, su prioridad (fuego, térmico, acústico o montaje rápido) y una exigencia mínima de fuego; la app sugiere las 3 fichas más pertinentes y explica por qué (`domain/recommendation/FichaRecommender`).
+- **Normativa y herramientas**: 8 normas de prueba (NCh/OGUC) y 3 herramientas de cálculo simuladas (transmitancia U, predimensionado de vigas MLE, carbonización por fuego). Cada una muestra las fichas que la usan.
+- **Historial real**: búsquedas confirmadas y fichas vistas se guardan localmente (`SharedPreferences`).
 - **Construcciones básicas (Muebles)**: sección con soluciones de muebles y construcciones simples en madera.
 - **Normativa**: consulta de normativa y recursos relacionados.
 - **Favoritos**: marcar/desmarcar fichas, con persistencia local mediante `SharedPreferences`.
@@ -29,7 +33,7 @@ Permite a profesionales y estudiantes buscar, filtrar y consultar soluciones con
 - Además se usan **Intent de compartir** y **feedback háptico** en el detalle de ficha.
 - **Animaciones**: transiciones direccionales entre pestañas, entrada/salida deslizante del detalle, corazón de favorito con rebote, reordenamiento animado de listas, mensajes de error con expansión/fundido y banner de bienvenida temporal (4,5 s).
 - Arquitectura **MVVM** (ViewModel + `StateFlow`), UI con **Jetpack Compose** y Material 3.
-- Pruebas unitarias del ViewModel y de la lógica de dominio (validaciones, hash de contraseñas, zonas climáticas).
+- Pruebas unitarias del ViewModel, de la integridad de los datos de prueba y de la lógica de dominio (validaciones, hash de contraseñas, zonas climáticas, búsqueda, recomendador y cálculos simulados).
 
 ## Arquitectura y estructura del proyecto
 
@@ -42,7 +46,10 @@ app/src/main/java/com/example/myapplication/
 ├── domain/           Lógica pura, sin dependencias de Android y con tests
 │   ├── validation/   FormValidators, ValidationResult
 │   ├── security/     PasswordHasher
-│   └── climate/      ClimateZone
+│   ├── climate/      ClimateZone
+│   ├── ficha/        DesempenoParser, BuscadorFichas
+│   ├── recommendation/ FichaRecommender (asistente simulado)
+│   └── tools/        CalculosSimulados (herramientas de cálculo)
 ├── device/           Acceso a recursos nativos: CameraAction, LocationAction, PermissionDeniedDialog
 └── ui/
     ├── viewmodel/    DisenaMaderaViewModel, AuthFormViewModel              (estado y lógica de UI)
