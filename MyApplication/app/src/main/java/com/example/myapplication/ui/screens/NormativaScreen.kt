@@ -10,19 +10,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.data.repository.FichaRepository
+import com.example.myapplication.ui.components.CategoryGroupHeader
+import com.example.myapplication.ui.components.CategoryStyle
+import com.example.myapplication.ui.components.normativaStyle
+import com.example.myapplication.ui.components.readableAccent
 
 /**
- * Normativa (NCh, OGUC) y herramientas de cálculo.
+ * Normativa (NCh, OGUC) y herramientas de cálculo, agrupadas por tema.
  * Cada elemento abre su detalle con las fichas del catálogo relacionadas.
  */
 @Composable
@@ -32,6 +35,9 @@ fun NormativaScreen(
     listState: LazyListState = rememberLazyListState()
 ) {
     var selectedSection by rememberSaveable { mutableIntStateOf(0) } // 0: Normativas, 1: Herramientas
+
+    val normasPorTema = remember { FichaRepository.normativas.groupBy { it.categoria } }
+    val herramientasPorTipo = remember { FichaRepository.herramientas.groupBy { it.tipo } }
 
     LazyColumn(
         state = listState,
@@ -53,68 +59,104 @@ fun NormativaScreen(
                     onClick = { selectedSection = 0 },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                     icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                ) { Text("Normativa") }
+                ) { Text("Normativa · ${FichaRepository.normativas.size}") }
                 SegmentedButton(
                     selected = selectedSection == 1,
                     onClick = { selectedSection = 1 },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                     icon = { Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                ) { Text("Herramientas") }
+                ) { Text("Herramientas · ${FichaRepository.herramientas.size}") }
             }
         }
 
         if (selectedSection == 0) {
-            items(FichaRepository.normativas, key = { it.id }) { norm ->
-                ResourceCard(
-                    icon = Icons.Default.Gavel,
-                    overline = norm.categoria,
-                    title = norm.codigo,
-                    subtitle = norm.titulo,
-                    footer = "${FichaRepository.fichasConNormativa(norm.id).size} soluciones la aplican",
-                    onClick = { onNormativaClick(norm.id) }
-                )
+            normasPorTema.entries.forEachIndexed { index, (tema, normas) ->
+                val style = normativaStyle(tema)
+                item(key = "norm-group-$tema") {
+                    CategoryGroupHeader(
+                        icon = style.icon,
+                        title = tema,
+                        countLabel = if (normas.size == 1) "1 norma" else "${normas.size} normas",
+                        accent = style.color,
+                        modifier = Modifier.padding(top = if (index == 0) 4.dp else 12.dp)
+                    )
+                }
+                items(normas, key = { it.id }) { norm ->
+                    ResourceCard(
+                        style = style,
+                        title = norm.codigo,
+                        subtitle = norm.titulo,
+                        footer = "${FichaRepository.fichasConNormativa(norm.id).size} soluciones la aplican",
+                        onClick = { onNormativaClick(norm.id) }
+                    )
+                }
             }
         } else {
-            items(FichaRepository.herramientas, key = { it.id }) { herr ->
-                ResourceCard(
-                    icon = Icons.Default.Build,
-                    overline = herr.tipo,
-                    title = herr.nombre,
-                    subtitle = herr.descripcion,
-                    footer = "Simulación interactiva · ${FichaRepository.fichasConHerramienta(herr.id).size} fichas relacionadas",
-                    onClick = { onHerramientaClick(herr.id) }
-                )
+            herramientasPorTipo.entries.forEachIndexed { index, (tipo, herramientas) ->
+                val style = normativaStyle(tipo)
+                item(key = "tool-group-$tipo") {
+                    CategoryGroupHeader(
+                        icon = style.icon,
+                        title = tipo,
+                        countLabel = if (herramientas.size == 1) "1 herramienta" else "${herramientas.size} herramientas",
+                        accent = style.color,
+                        modifier = Modifier.padding(top = if (index == 0) 4.dp else 12.dp)
+                    )
+                }
+                items(herramientas, key = { it.id }) { herr ->
+                    ResourceCard(
+                        style = style,
+                        title = herr.nombre,
+                        subtitle = herr.descripcion,
+                        footer = "Simulación interactiva · ${FichaRepository.fichasConHerramienta(herr.id).size} fichas relacionadas",
+                        onClick = { onHerramientaClick(herr.id) }
+                    )
+                }
             }
         }
     }
 }
 
+/** Tarjeta de norma o herramienta: ícono del tema, título, descripción y un dato de uso en una píldora. */
 @Composable
 private fun ResourceCard(
-    icon: ImageVector,
-    overline: String,
+    style: CategoryStyle,
     title: String,
     subtitle: String,
     footer: String,
     onClick: () -> Unit
 ) {
+    val accent = readableAccent(style.color)
     ElevatedCard(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(10.dp).size(22.dp))
+            Surface(color = style.color.copy(alpha = 0.14f), shape = RoundedCornerShape(14.dp)) {
+                Icon(style.icon, contentDescription = null, tint = accent, modifier = Modifier.padding(11.dp).size(24.dp))
             }
             Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(overline.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(footer, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Surface(color = style.color.copy(alpha = 0.10f), shape = RoundedCornerShape(50)) {
+                    Text(
+                        footer,
+                        style = MaterialTheme.typography.labelSmall.copy(color = accent, fontWeight = FontWeight.Medium),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

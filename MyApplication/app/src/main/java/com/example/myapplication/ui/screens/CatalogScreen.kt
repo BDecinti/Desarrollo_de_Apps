@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Tune
@@ -36,10 +37,12 @@ import com.example.myapplication.data.models.CategoriaItem
 import com.example.myapplication.data.models.FichaTecnica
 import com.example.myapplication.data.repository.FichaRepository.TODAS
 import com.example.myapplication.data.repository.FichaRepository.TODOS
+import com.example.myapplication.ui.components.CategoryGroupHeader
 import com.example.myapplication.ui.components.EmptyState
 import com.example.myapplication.ui.components.FichaCard
 import com.example.myapplication.ui.components.Motion
 import com.example.myapplication.ui.components.categoryStyle
+import com.example.myapplication.ui.components.contarSoluciones
 import com.example.myapplication.ui.components.readableAccent
 import kotlinx.coroutines.delay
 
@@ -94,6 +97,8 @@ fun CatalogScreen(
     // La cabecera fija proyecta sombra solo cuando hay contenido pasando por debajo
     val isScrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     val headerElevation by animateDpAsState(if (isScrolled) 3.dp else 0.dp, label = "StickyElevation")
+
+    val grupos = remember(fichas, categorias) { agruparPorCategoria(fichas, categorias) }
 
     val avanzados = buildList {
         if (selectedSistema != TODOS) add("Sistema: $selectedSistema" to onSistemaRemove)
@@ -176,6 +181,17 @@ fun CatalogScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        item(key = "chip-todas") {
+                            FilterChip(
+                                selected = selectedCategoria == null,
+                                onClick = { selectedCategoria?.let(onCategoriaToggle) },
+                                label = { Text("Todas · $totalFichas") },
+                                leadingIcon = {
+                                    Icon(Icons.Default.GridView, contentDescription = null, modifier = Modifier.size(18.dp))
+                                },
+                                shape = RoundedCornerShape(50)
+                            )
+                        }
                         items(categorias, key = { it.id }) { cat ->
                             val style = categoryStyle(cat.nombre)
                             FilterChip(
@@ -240,16 +256,46 @@ fun CatalogScreen(
                 }
             }
         } else {
-            items(fichas, key = { it.id }) { ficha ->
-                FichaCard(
-                    ficha = ficha,
-                    onClick = { onFichaClick(ficha) },
-                    onFavoriteToggle = { onFavoriteToggle(ficha.id) },
-                    isInCompare = ficha.id in compareIds,
-                    onCompareToggle = { onCompareToggle(ficha.id) },
-                    modifier = Modifier.animateItem().padding(horizontal = 16.dp)
-                )
+            // Las soluciones se muestran por bloques de categoría para que la lista se lea de un vistazo
+            grupos.forEachIndexed { index, (cat, lista) ->
+                item(key = "group-${cat.id}") {
+                    val style = categoryStyle(cat.nombre)
+                    CategoryGroupHeader(
+                        icon = style.icon,
+                        title = cat.nombre,
+                        subtitle = cat.descripcion.ifBlank { null },
+                        countLabel = contarSoluciones(lista.size),
+                        accent = style.color,
+                        modifier = Modifier
+                            .animateItem()
+                            .padding(start = 16.dp, end = 16.dp, top = if (index == 0) 0.dp else 12.dp)
+                    )
+                }
+                items(lista, key = { it.id }) { ficha ->
+                    FichaCard(
+                        ficha = ficha,
+                        onClick = { onFichaClick(ficha) },
+                        onFavoriteToggle = { onFavoriteToggle(ficha.id) },
+                        isInCompare = ficha.id in compareIds,
+                        onCompareToggle = { onCompareToggle(ficha.id) },
+                        modifier = Modifier.animateItem().padding(horizontal = 16.dp)
+                    )
+                }
             }
         }
     }
+}
+
+/** Agrupa las fichas por categoría respetando el orden del catálogo; lo que no calce va a "Otras". */
+private fun agruparPorCategoria(
+    fichas: List<FichaTecnica>,
+    categorias: List<CategoriaItem>
+): List<Pair<CategoriaItem, List<FichaTecnica>>> {
+    val conocidas = categorias.map { it.nombre }.toSet()
+    val grupos = categorias.mapNotNull { cat ->
+        fichas.filter { it.categoria == cat.nombre }.takeIf { it.isNotEmpty() }?.let { cat to it }
+    }
+    val otras = fichas.filter { it.categoria !in conocidas }
+    return if (otras.isEmpty()) grupos
+    else grupos + (CategoriaItem("otras", "Otras", "", otras.size) to otras)
 }
