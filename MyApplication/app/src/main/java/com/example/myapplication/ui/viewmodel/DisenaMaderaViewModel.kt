@@ -45,6 +45,12 @@ sealed interface WeatherState {
     data class Error(val mensaje: String) : WeatherState
 }
 
+/** Claves de navegación de las pantallas con recuadros de categoría (Catálogo, Muebles, Normativa). */
+object HubKeys {
+    /** En Muebles: "ver todos los proyectos" sin elegir un tipo concreto. */
+    const val MUEBLES_TODOS = "__todos__"
+}
+
 /** Filtros rápidos que se pueden aplicar desde los chips de una ficha. */
 enum class TipoFiltro { CATEGORIA, SISTEMA, MATERIAL, APLICACION }
 
@@ -80,8 +86,25 @@ data class DisenaMaderaUiState(
     /** Mensaje corto para mostrar en un Snackbar (por ejemplo, límite del comparador). */
     val snackbarMessage: String? = null,
     /** Al buscar desde Inicio, el catálogo debe abrirse con el campo de búsqueda enfocado. */
-    val searchFocusPending: Boolean = false
+    val searchFocusPending: Boolean = false,
+    // Pantallas intermedias de categorías: null = se muestran los recuadros; valor = lista de esa categoría
+    val catalogShowAll: Boolean = false,
+    val mueblesCategoria: String? = null,
+    val normativaTema: String? = null
 ) {
+    /** El catálogo muestra los recuadros de categoría mientras no haya categoría, búsqueda ni filtros. */
+    val catalogInHub: Boolean
+        get() = !catalogShowAll && searchQuery.isBlank() && activeFiltersCount == 0
+
+    /** True si la pestaña actual está dentro de una lista (y "Atrás" debe volver a los recuadros). */
+    val isInCategoryList: Boolean
+        get() = when (currentTab) {
+            Tabs.CATALOGO -> !catalogInHub
+            Tabs.MUEBLES -> mueblesCategoria != null
+            Tabs.NORMATIVA -> normativaTema != null
+            else -> false
+        }
+
     val selectedFichaId: String? get() = detailStack.lastOrNull()
 
     val activeFiltersCount: Int
@@ -194,6 +217,38 @@ class DisenaMaderaViewModel @JvmOverloads constructor(
     /** Aplica la categoría sin alternar (uso desde Inicio: siempre debe quedar seleccionada). */
     fun applyCategoria(categoria: String) {
         _uiState.update { it.copy(selectedCategoria = categoria, currentTab = Tabs.CATALOGO) }
+    }
+
+    /** Catálogo: muestra todas las soluciones agrupadas, sin elegir una categoría. */
+    fun showAllCatalog() {
+        _uiState.update { it.copy(catalogShowAll = true, selectedCategoria = null) }
+    }
+
+    /** Vuelve a los recuadros de categoría de la pestaña actual. */
+    fun backToCategoryHub() {
+        _uiState.update {
+            when (it.currentTab) {
+                Tabs.CATALOGO -> it.copy(
+                    catalogShowAll = false,
+                    searchQuery = "",
+                    selectedCategoria = null,
+                    selectedSistema = TODOS,
+                    selectedMaterial = TODOS,
+                    selectedAplicacion = TODAS
+                )
+                Tabs.MUEBLES -> it.copy(mueblesCategoria = null)
+                Tabs.NORMATIVA -> it.copy(normativaTema = null)
+                else -> it
+            }
+        }
+    }
+
+    fun selectMueblesCategoria(categoria: String?) {
+        _uiState.update { it.copy(mueblesCategoria = categoria) }
+    }
+
+    fun selectNormativaTema(tema: String?) {
+        _uiState.update { it.copy(normativaTema = tema) }
     }
 
     fun onSistemaSelected(sistema: String) {

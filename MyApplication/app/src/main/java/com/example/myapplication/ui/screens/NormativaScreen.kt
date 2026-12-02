@@ -12,30 +12,38 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.data.repository.FichaRepository
-import com.example.myapplication.ui.components.CategoryGroupHeader
 import com.example.myapplication.ui.components.CategoryStyle
+import com.example.myapplication.ui.components.HubBackHeader
+import com.example.myapplication.ui.components.HubTile
+import com.example.myapplication.ui.components.HubTileRow
+import com.example.myapplication.ui.components.SectionHeader
 import com.example.myapplication.ui.components.normativaStyle
 import com.example.myapplication.ui.components.readableAccent
 
+private const val PREFIJO_NORMA = "n:"
+private const val PREFIJO_HERRAMIENTA = "h:"
+
 /**
- * Normativa (NCh, OGUC) y herramientas de cálculo, agrupadas por tema.
- * Cada elemento abre su detalle con las fichas del catálogo relacionadas.
+ * Normativa (NCh, OGUC) y herramientas de cálculo.
+ * Primero se muestran recuadros por tema; al elegir uno se listan sus normas o herramientas,
+ * y cada elemento abre su detalle con las fichas del catálogo relacionadas.
+ *
+ * [temaSeleccionado] es null en la pantalla de recuadros; si no, lleva el prefijo "n:" (norma) o "h:" (herramienta).
  */
 @Composable
 fun NormativaScreen(
     onNormativaClick: (String) -> Unit,
     onHerramientaClick: (String) -> Unit,
+    temaSeleccionado: String?,
+    onTemaSeleccionado: (String?) -> Unit,
     listState: LazyListState = rememberLazyListState()
 ) {
-    var selectedSection by rememberSaveable { mutableIntStateOf(0) } // 0: Normativas, 1: Herramientas
-
     val normasPorTema = remember { FichaRepository.normativas.groupBy { it.categoria } }
     val herramientasPorTipo = remember { FichaRepository.herramientas.groupBy { it.tipo } }
 
@@ -45,40 +53,75 @@ fun NormativaScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            ScreenHeader(
-                title = "Normativa y herramientas",
-                subtitle = "Consulta las normas que aplican a cada solución y prueba herramientas de cálculo simuladas."
-            )
-        }
-
-        item {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = selectedSection == 0,
-                    onClick = { selectedSection = 0 },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                ) { Text("Normativa · ${FichaRepository.normativas.size}") }
-                SegmentedButton(
-                    selected = selectedSection == 1,
-                    onClick = { selectedSection = 1 },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    icon = { Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                ) { Text("Herramientas · ${FichaRepository.herramientas.size}") }
+        if (temaSeleccionado == null) {
+            // ---------- Pantalla de recuadros ----------
+            item {
+                ScreenHeader(
+                    title = "Normativa y herramientas",
+                    subtitle = "Elige un tema para ver las normas que aplican a cada solución y las herramientas de cálculo."
+                )
             }
-        }
 
-        if (selectedSection == 0) {
-            normasPorTema.entries.forEachIndexed { index, (tema, normas) ->
+            item {
+                SectionHeader(
+                    icon = Icons.AutoMirrored.Filled.MenuBook,
+                    title = "Normas por tema",
+                    subtitle = "${FichaRepository.normativas.size} normas en ${normasPorTema.size} temas"
+                )
+            }
+            val tilesNormas = normasPorTema.map { (tema, normas) ->
                 val style = normativaStyle(tema)
-                item(key = "norm-group-$tema") {
-                    CategoryGroupHeader(
-                        icon = style.icon,
-                        title = tema,
-                        countLabel = if (normas.size == 1) "1 norma" else "${normas.size} normas",
-                        accent = style.color,
-                        modifier = Modifier.padding(top = if (index == 0) 4.dp else 12.dp)
+                HubTile(
+                    key = PREFIJO_NORMA + tema,
+                    icon = style.icon,
+                    title = tema,
+                    subtitle = normas.joinToString(" · ") { it.codigo },
+                    countLabel = if (normas.size == 1) "1 norma" else "${normas.size} normas",
+                    accent = style.color,
+                    onClick = { onTemaSeleccionado(PREFIJO_NORMA + tema) }
+                )
+            }
+            tilesNormas.chunked(2).forEach { fila ->
+                item(key = "hub-${fila.first().key}") { HubTileRow(fila) }
+            }
+
+            item {
+                Spacer(Modifier.height(4.dp))
+                SectionHeader(
+                    icon = Icons.Default.Build,
+                    title = "Herramientas de cálculo",
+                    subtitle = "${FichaRepository.herramientas.size} herramientas simuladas"
+                )
+            }
+            val tilesHerramientas = herramientasPorTipo.map { (tipo, herramientas) ->
+                val style = normativaStyle(tipo)
+                HubTile(
+                    key = PREFIJO_HERRAMIENTA + tipo,
+                    icon = style.icon,
+                    title = tipo,
+                    subtitle = herramientas.joinToString(" · ") { it.nombre },
+                    countLabel = if (herramientas.size == 1) "1 herramienta" else "${herramientas.size} herramientas",
+                    accent = style.color,
+                    onClick = { onTemaSeleccionado(PREFIJO_HERRAMIENTA + tipo) }
+                )
+            }
+            tilesHerramientas.chunked(2).forEach { fila ->
+                item(key = "hub-${fila.first().key}") { HubTileRow(fila) }
+            }
+        } else {
+            // ---------- Lista del tema elegido ----------
+            val esNorma = temaSeleccionado.startsWith(PREFIJO_NORMA)
+            val nombre = temaSeleccionado.removePrefix(PREFIJO_NORMA).removePrefix(PREFIJO_HERRAMIENTA)
+            val style = normativaStyle(nombre)
+
+            if (esNorma) {
+                val normas = normasPorTema[nombre].orEmpty()
+                item {
+                    HubBackHeader(
+                        title = nombre,
+                        subtitle = if (normas.size == 1) "1 norma" else "${normas.size} normas",
+                        onBack = { onTemaSeleccionado(null) },
+                        modifier = Modifier.offset(x = (-8).dp)
                     )
                 }
                 items(normas, key = { it.id }) { norm ->
@@ -90,17 +133,14 @@ fun NormativaScreen(
                         onClick = { onNormativaClick(norm.id) }
                     )
                 }
-            }
-        } else {
-            herramientasPorTipo.entries.forEachIndexed { index, (tipo, herramientas) ->
-                val style = normativaStyle(tipo)
-                item(key = "tool-group-$tipo") {
-                    CategoryGroupHeader(
-                        icon = style.icon,
-                        title = tipo,
-                        countLabel = if (herramientas.size == 1) "1 herramienta" else "${herramientas.size} herramientas",
-                        accent = style.color,
-                        modifier = Modifier.padding(top = if (index == 0) 4.dp else 12.dp)
+            } else {
+                val herramientas = herramientasPorTipo[nombre].orEmpty()
+                item {
+                    HubBackHeader(
+                        title = nombre,
+                        subtitle = if (herramientas.size == 1) "1 herramienta" else "${herramientas.size} herramientas",
+                        onBack = { onTemaSeleccionado(null) },
+                        modifier = Modifier.offset(x = (-8).dp)
                     )
                 }
                 items(herramientas, key = { it.id }) { herr ->

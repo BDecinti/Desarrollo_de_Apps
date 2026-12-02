@@ -38,6 +38,9 @@ import com.example.myapplication.data.models.FichaTecnica
 import com.example.myapplication.data.repository.FichaRepository.TODAS
 import com.example.myapplication.data.repository.FichaRepository.TODOS
 import com.example.myapplication.ui.components.CategoryGroupHeader
+import com.example.myapplication.ui.components.HubBackHeader
+import com.example.myapplication.ui.components.HubTile
+import com.example.myapplication.ui.components.HubTileRow
 import com.example.myapplication.ui.components.EmptyState
 import com.example.myapplication.ui.components.FichaCard
 import com.example.myapplication.ui.components.Motion
@@ -75,6 +78,9 @@ fun CatalogScreen(
     onFavoriteToggle: (String) -> Unit,
     onResetFilters: () -> Unit,
     onOpenAssistant: () -> Unit,
+    enHub: Boolean,
+    onShowAll: () -> Unit,
+    onBackToHub: () -> Unit,
     listState: LazyListState = rememberLazyListState(),
     searchFocusPending: Boolean = false,
     onSearchFocusConsumed: () -> Unit = {}
@@ -113,14 +119,29 @@ fun CatalogScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "header") {
-            Box(Modifier.padding(horizontal = 16.dp)) {
-                ScreenHeader(
-                    title = "Catálogo",
-                    subtitle = "${fichas.size} de $totalFichas soluciones constructivas"
-                ) {
-                    FilledTonalIconButton(onClick = onOpenAssistant, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = "Abrir asistente de recomendación")
-                    }
+            val assistantButton: @Composable () -> Unit = {
+                FilledTonalIconButton(onClick = onOpenAssistant, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = "Abrir asistente de recomendación")
+                }
+            }
+            Box(Modifier.padding(horizontal = if (enHub) 16.dp else 8.dp)) {
+                if (enHub) {
+                    ScreenHeader(
+                        title = "Catálogo",
+                        subtitle = "$totalFichas soluciones en ${categorias.size} categorías. Elige una para explorar.",
+                        trailing = assistantButton
+                    )
+                } else {
+                    HubBackHeader(
+                        title = selectedCategoria ?: when {
+                            searchQuery.isNotBlank() -> "Resultados"
+                            activeFiltersCount > 0 -> "Resultados filtrados"
+                            else -> "Todas las soluciones"
+                        },
+                        subtitle = "${fichas.size} de $totalFichas soluciones",
+                        onBack = onBackToHub,
+                        trailing = assistantButton
+                    )
                 }
             }
         }
@@ -177,14 +198,15 @@ fun CatalogScreen(
                         }
                     }
 
-                    LazyRow(
+                    // En la pantalla de recuadros las categorías ya son los recuadros: los chips solo van dentro de la lista
+                    if (!enHub) LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         item(key = "chip-todas") {
                             FilterChip(
                                 selected = selectedCategoria == null,
-                                onClick = { selectedCategoria?.let(onCategoriaToggle) },
+                                onClick = onShowAll,
                                 label = { Text("Todas · $totalFichas") },
                                 leadingIcon = {
                                     Icon(Icons.Default.GridView, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -196,7 +218,8 @@ fun CatalogScreen(
                             val style = categoryStyle(cat.nombre)
                             FilterChip(
                                 selected = selectedCategoria == cat.nombre,
-                                onClick = { onCategoriaToggle(cat.nombre) },
+                                // Tocar la categoría activa vuelve a "todas" en vez de saltar a los recuadros
+                                onClick = { if (selectedCategoria == cat.nombre) onShowAll() else onCategoriaToggle(cat.nombre) },
                                 label = { Text("${cat.nombre} · ${cat.cantidadFichas}") },
                                 leadingIcon = {
                                     Icon(style.icon, contentDescription = null, tint = readableAccent(style.color), modifier = Modifier.size(18.dp))
@@ -230,7 +253,7 @@ fun CatalogScreen(
             }
         }
 
-        if (fichas.size > 1) {
+        if (!enHub && fichas.size > 1) {
             // La línea siempre está presente (solo cambia su texto) para que la lista no salte al comparar
             item(key = "tip") {
                 Text(
@@ -243,8 +266,38 @@ fun CatalogScreen(
             }
         }
 
+        // --- Pantalla de recuadros de categoría ---
+        if (enHub) {
+            val tiles = categorias.map { cat ->
+                val style = categoryStyle(cat.nombre)
+                HubTile(
+                    key = cat.id,
+                    icon = style.icon,
+                    title = cat.nombre,
+                    subtitle = cat.descripcion,
+                    countLabel = contarSoluciones(cat.cantidadFichas),
+                    accent = style.color,
+                    onClick = { onCategoriaToggle(cat.nombre) }
+                )
+            }
+            tiles.chunked(2).forEach { fila ->
+                item(key = "hub-row-${fila.first().key}") {
+                    HubTileRow(fila, Modifier.padding(horizontal = 16.dp))
+                }
+            }
+            item(key = "hub-all") {
+                OutlinedButton(
+                    onClick = onShowAll,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 52.dp)
+                ) {
+                    Icon(Icons.Default.GridView, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Ver todas las soluciones ($totalFichas)")
+                }
+            }
         // --- Resultados ---
-        if (fichas.isEmpty()) {
+        } else if (fichas.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
                     icon = Icons.Default.SearchOff,

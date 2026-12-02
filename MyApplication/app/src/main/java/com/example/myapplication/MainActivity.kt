@@ -227,9 +227,11 @@ fun MainAppScreen(
     BackHandler(enabled = selectedFicha != null && !uiState.isCompareOpen && !uiState.isAssistantOpen) {
         viewModel.closeFicha()
     }
+    // Dentro de una lista de categoría, "atrás" vuelve primero a los recuadros; recién después sale de la pestaña
+    val noOverlay = selectedFicha == null && !uiState.isCompareOpen && !uiState.isAssistantOpen
+    BackHandler(enabled = noOverlay && uiState.isInCategoryList) { viewModel.backToCategoryHub() }
     BackHandler(
-        enabled = selectedFicha == null && !uiState.isCompareOpen && !uiState.isAssistantOpen &&
-            uiState.currentTab != Tabs.INICIO
+        enabled = noOverlay && uiState.currentTab != Tabs.INICIO && !uiState.isInCategoryList
     ) { viewModel.selectTab(Tabs.INICIO) }
 
     // Íconos de la barra de estado legibles según el fondo que queda detrás (claro u oscuro)
@@ -359,6 +361,9 @@ fun MainAppScreen(
                                 onFavoriteToggle = onFavoriteToggle,
                                 onResetFilters = { viewModel.resetFilters() },
                                 onOpenAssistant = { viewModel.setAssistantOpen(true) },
+                                enHub = uiState.catalogInHub,
+                                onShowAll = { viewModel.showAllCatalog() },
+                                onBackToHub = { viewModel.backToCategoryHub() },
                                 listState = catalogList,
                                 searchFocusPending = uiState.searchFocusPending,
                                 onSearchFocusConsumed = { viewModel.consumeSearchFocus() }
@@ -367,11 +372,15 @@ fun MainAppScreen(
                                 climateZone = uiState.climateZone,
                                 weather = uiState.weather,
                                 onLocationDetected = { lat, lon -> viewModel.onLocationDetected(lat, lon) },
+                                categoriaSeleccionada = uiState.mueblesCategoria,
+                                onCategoriaSeleccionada = { viewModel.selectMueblesCategoria(it) },
                                 scrollState = mueblesScroll
                             )
                             Tabs.NORMATIVA -> NormativaScreen(
                                 onNormativaClick = { viewModel.openNormativa(it) },
                                 onHerramientaClick = { viewModel.openHerramienta(it) },
+                                temaSeleccionado = uiState.normativaTema,
+                                onTemaSeleccionado = { viewModel.selectNormativaTema(it) },
                                 listState = normativaList
                             )
                             else -> FavoritesScreen(

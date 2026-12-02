@@ -46,8 +46,12 @@ import com.example.myapplication.domain.climate.ClimateZone
 import com.example.myapplication.ui.components.CategoryGroupHeader
 import com.example.myapplication.ui.components.ClimateZoneCard
 import com.example.myapplication.ui.components.EmptyState
+import com.example.myapplication.ui.components.HubBackHeader
+import com.example.myapplication.ui.components.HubTile
+import com.example.myapplication.ui.components.HubTileRow
 import com.example.myapplication.ui.components.muebleStyle
 import com.example.myapplication.ui.components.readableAccent
+import com.example.myapplication.ui.viewmodel.HubKeys
 import com.example.myapplication.ui.viewmodel.WeatherState
 
 private const val TODAS = "Todas"
@@ -55,27 +59,32 @@ private const val TODOS = "Todos"
 
 /**
  * Pantalla de Guía de Muebles y Construcciones Básicas.
- * Los proyectos se muestran agrupados por tipo de mueble y se pueden afinar por clima y utilidad de la madera.
+ * Primero se muestran recuadros por tipo de mueble; al elegir uno se listan sus proyectos, que se pueden
+ * afinar por clima y utilidad de la madera. [categoriaSeleccionada] es null en la pantalla de recuadros.
  */
 @Composable
 fun ConstruccionesBasicasScreen(
     climateZone: ClimateZone?,
     weather: WeatherState,
     onLocationDetected: (latitude: Double, longitude: Double) -> Boolean,
+    categoriaSeleccionada: String?,
+    onCategoriaSeleccionada: (String?) -> Unit,
     scrollState: ScrollState = rememberScrollState()
 ) {
     // rememberSaveable: los filtros se conservan al cambiar de pestaña y volver
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedCategory by rememberSaveable { mutableStateOf(TODAS) }
     var selectedClimaFilter by rememberSaveable { mutableStateOf(TODOS) }
     var selectedUtilidadFilter by rememberSaveable { mutableStateOf(TODAS) }
     var showWoodFilters by rememberSaveable { mutableStateOf(false) }
 
     val todos = FichaRepository.construccionesBasicas
-    // Las categorías salen de los datos: nunca hay un filtro sin resultados
+    // Las categorías salen de los datos: nunca hay un recuadro sin proyectos
     val categories = remember(todos) { todos.map { it.categoria }.distinct() }
     val climas = remember { listOf(TODOS, "Cálido y Seco", "Húmedo y Exterior", "Interior y Templado") }
     val utilidades = remember { listOf(TODAS, "Estética y Elegancia", "Funcional y Económico", "Alta Resistencia") }
+
+    val verTodos = categoriaSeleccionada == HubKeys.MUEBLES_TODOS
+    val selectedCategory = if (categoriaSeleccionada == null || verTodos) TODAS else categoriaSeleccionada
 
     val filtered = remember(searchQuery, selectedCategory, selectedClimaFilter, selectedUtilidadFilter) {
         todos.filter { item ->
@@ -114,122 +123,174 @@ fun ConstruccionesBasicasScreen(
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        ScreenHeader(
-            title = "Muebles y proyectos",
-            subtitle = "Elige la madera adecuada para cómodas, mesas, closets y pérgolas según el clima y el uso."
-        )
-
-        // Zona climática (recurso nativo: ubicación) + clima actual (API externa)
-        ClimateZoneCard(
-            zone = climateZone,
-            weather = weather,
-            activeClimateFilter = selectedClimaFilter,
-            onLocationDetected = onLocationDetected,
-            onApplyZoneFilter = { selectedClimaFilter = it.label }
-        )
-
-        // Búsqueda
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            placeholder = { Text("Mueble, madera o clima…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { searchQuery = "" }) {
-                        Icon(Icons.Default.Clear, contentDescription = "Limpiar búsqueda")
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+        if (categoriaSeleccionada == null) {
+            // ---------- Pantalla de recuadros ----------
+            ScreenHeader(
+                title = "Muebles y proyectos",
+                subtitle = "Elige un tipo de mueble para ver sus proyectos y la madera ideal según el clima y el uso."
             )
-        )
 
-        // Tipo de mueble
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(horizontal = 0.dp)
-        ) {
-            item {
-                FilterChip(
-                    selected = selectedCategory == TODAS,
-                    onClick = { selectedCategory = TODAS },
-                    label = { Text("Todos · ${todos.size}") },
-                    leadingIcon = { Icon(Icons.Default.GridView, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    shape = RoundedCornerShape(50)
-                )
-            }
-            items(categories) { cat ->
-                val style = muebleStyle(cat)
-                FilterChip(
-                    selected = selectedCategory == cat,
-                    onClick = { selectedCategory = cat },
-                    label = { Text("$cat · ${todos.count { it.categoria == cat }}") },
-                    leadingIcon = {
-                        Icon(style.icon, contentDescription = null, tint = readableAccent(style.color), modifier = Modifier.size(18.dp))
-                    },
-                    shape = RoundedCornerShape(50)
-                )
-            }
-        }
+            // Zona climática (recurso nativo: ubicación) + clima actual (API externa)
+            ClimateZoneCard(
+                zone = climateZone,
+                weather = weather,
+                activeClimateFilter = selectedClimaFilter,
+                onLocationDetected = onLocationDetected,
+                onApplyZoneFilter = { selectedClimaFilter = it.label }
+            )
 
-        // Afinar por madera (plegable: ahorra espacio y muestra un resumen de lo activo)
-        WoodFiltersCard(
-            expanded = showWoodFilters,
-            onToggle = { showWoodFilters = !showWoodFilters },
-            activeCount = activeWoodFilters,
-            summary = when {
-                activeWoodFilters == 0 -> "Clima y utilidad de la madera"
-                else -> listOfNotNull(
-                    selectedClimaFilter.takeIf { it != TODOS },
-                    selectedUtilidadFilter.takeIf { it != TODAS }
-                ).joinToString(" · ")
-            },
-            climas = climas,
-            utilidades = utilidades,
-            selectedClima = selectedClimaFilter,
-            selectedUtilidad = selectedUtilidadFilter,
-            onClimaSelected = { selectedClimaFilter = it },
-            onUtilidadSelected = { selectedUtilidadFilter = it }
-        )
-
-        // Resultados agrupados por tipo de mueble
-        if (filtered.isEmpty()) {
-            EmptyState(
-                icon = Icons.Default.SearchOff,
-                title = "Sin proyectos para esos filtros",
-                message = "Prueba con otra búsqueda o vuelve a mostrar todas las opciones."
-            ) {
-                OutlinedButton(onClick = {
-                    searchQuery = ""
-                    selectedCategory = TODAS
-                    selectedClimaFilter = TODOS
-                    selectedUtilidadFilter = TODAS
-                }) { Text("Limpiar filtros") }
-            }
-        } else {
-            grupos.forEach { (categoria, lista) ->
-                val style = muebleStyle(categoria)
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CategoryGroupHeader(
-                        icon = style.icon,
-                        title = categoria,
-                        countLabel = if (lista.size == 1) "1 proyecto" else "${lista.size} proyectos",
-                        accent = style.color
-                    )
-                    lista.forEach { item ->
-                        ConstruccionCard(
-                            construccion = item,
-                            selectedClimaFilter = selectedClimaFilter,
-                            selectedUtilidadFilter = selectedUtilidadFilter
+            if (activeWoodFilters > 0) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Filtros activos:", style = MaterialTheme.typography.labelMedium)
+                    if (selectedClimaFilter != TODOS) {
+                        InputChip(
+                            selected = true,
+                            onClick = { selectedClimaFilter = TODOS },
+                            label = { Text(selectedClimaFilter) },
+                            trailingIcon = { Icon(Icons.Default.Clear, contentDescription = "Quitar filtro de clima", modifier = Modifier.size(16.dp)) }
                         )
                     }
+                    if (selectedUtilidadFilter != TODAS) {
+                        InputChip(
+                            selected = true,
+                            onClick = { selectedUtilidadFilter = TODAS },
+                            label = { Text(selectedUtilidadFilter) },
+                            trailingIcon = { Icon(Icons.Default.Clear, contentDescription = "Quitar filtro de utilidad", modifier = Modifier.size(16.dp)) }
+                        )
+                    }
+                }
+            }
+
+            categories.map { cat ->
+                val style = muebleStyle(cat)
+                val proyectos = todos.filter { it.categoria == cat }
+                HubTile(
+                    key = cat,
+                    icon = style.icon,
+                    title = cat,
+                    subtitle = proyectos.joinToString(" · ") { it.titulo },
+                    countLabel = if (proyectos.size == 1) "1 proyecto" else "${proyectos.size} proyectos",
+                    accent = style.color,
+                    onClick = { onCategoriaSeleccionada(cat) }
+                )
+            }.chunked(2).forEach { fila -> HubTileRow(fila) }
+
+            OutlinedButton(
+                onClick = { onCategoriaSeleccionada(HubKeys.MUEBLES_TODOS) },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            ) {
+                Icon(Icons.Default.GridView, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Ver todos los proyectos (${todos.size})")
+            }
+        } else {
+            // ---------- Lista de proyectos ----------
+            HubBackHeader(
+                title = if (verTodos) "Todos los proyectos" else categoriaSeleccionada,
+                subtitle = if (filtered.size == 1) "1 proyecto" else "${filtered.size} proyectos",
+                onBack = { onCategoriaSeleccionada(null) },
+                modifier = Modifier.offset(x = (-8).dp)
+            )
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Mueble, madera o clima…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Default.Clear, contentDescription = "Limpiar búsqueda")
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                )
+            )
+
+            // Cambio rápido entre tipos de mueble sin volver a los recuadros
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    FilterChip(
+                        selected = verTodos,
+                        onClick = { onCategoriaSeleccionada(HubKeys.MUEBLES_TODOS) },
+                        label = { Text("Todos · ${todos.size}") },
+                        leadingIcon = { Icon(Icons.Default.GridView, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        shape = RoundedCornerShape(50)
+                    )
+                }
+                items(categories) { cat ->
+                    val style = muebleStyle(cat)
+                    FilterChip(
+                        selected = selectedCategory == cat,
+                        onClick = { onCategoriaSeleccionada(cat) },
+                        label = { Text("$cat · ${todos.count { it.categoria == cat }}") },
+                        leadingIcon = {
+                            Icon(style.icon, contentDescription = null, tint = readableAccent(style.color), modifier = Modifier.size(18.dp))
+                        },
+                        shape = RoundedCornerShape(50)
+                    )
+                }
+            }
+
+            // Afinar por madera (plegable: ahorra espacio y muestra un resumen de lo activo)
+            WoodFiltersCard(
+                expanded = showWoodFilters,
+                onToggle = { showWoodFilters = !showWoodFilters },
+                activeCount = activeWoodFilters,
+                summary = when {
+                    activeWoodFilters == 0 -> "Clima y utilidad de la madera"
+                    else -> listOfNotNull(
+                        selectedClimaFilter.takeIf { it != TODOS },
+                        selectedUtilidadFilter.takeIf { it != TODAS }
+                    ).joinToString(" · ")
+                },
+                climas = climas,
+                utilidades = utilidades,
+                selectedClima = selectedClimaFilter,
+                selectedUtilidad = selectedUtilidadFilter,
+                onClimaSelected = { selectedClimaFilter = it },
+                onUtilidadSelected = { selectedUtilidadFilter = it }
+            )
+
+            if (filtered.isEmpty()) {
+                EmptyState(
+                    icon = Icons.Default.SearchOff,
+                    title = "Sin proyectos para esos filtros",
+                    message = "Prueba con otra búsqueda o quita algún filtro."
+                ) {
+                    OutlinedButton(onClick = {
+                        searchQuery = ""
+                        selectedClimaFilter = TODOS
+                        selectedUtilidadFilter = TODAS
+                    }) { Text("Limpiar filtros") }
+                }
+            } else if (verTodos) {
+                // Todos los proyectos: agrupados por tipo
+                grupos.forEach { (categoria, lista) ->
+                    val style = muebleStyle(categoria)
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CategoryGroupHeader(
+                            icon = style.icon,
+                            title = categoria,
+                            countLabel = if (lista.size == 1) "1 proyecto" else "${lista.size} proyectos",
+                            accent = style.color
+                        )
+                        lista.forEach { item ->
+                            ConstruccionCard(item, selectedClimaFilter, selectedUtilidadFilter)
+                        }
+                    }
+                }
+            } else {
+                filtered.forEach { item ->
+                    ConstruccionCard(item, selectedClimaFilter, selectedUtilidadFilter)
                 }
             }
         }
