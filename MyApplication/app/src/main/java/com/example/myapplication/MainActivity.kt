@@ -331,6 +331,8 @@ fun MainAppScreen(
                                 onSearchCommit = { viewModel.commitSearch() },
                                 onClearHistory = { viewModel.clearHistory() },
                                 onOpenAssistant = { viewModel.setAssistantOpen(true) },
+                                onNavigateToNormativa = { viewModel.selectTab(Tabs.NORMATIVA) },
+                                onNavigateToFavorites = { viewModel.selectTab(Tabs.FAVORITOS) },
                                 onSearchClick = { viewModel.openCatalogSearch() },
                                 scrollState = homeScroll
                             )
