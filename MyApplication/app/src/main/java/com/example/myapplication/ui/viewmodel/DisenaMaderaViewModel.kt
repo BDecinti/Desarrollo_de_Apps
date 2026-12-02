@@ -90,7 +90,9 @@ data class DisenaMaderaUiState(
     // Pantallas intermedias de categorías: null = se muestran los recuadros; valor = lista de esa categoría
     val catalogShowAll: Boolean = false,
     val mueblesCategoria: String? = null,
-    val normativaTema: String? = null
+    val normativaTema: String? = null,
+    /** Mueble o proyecto abierto en su pantalla de detalle (null = ninguno). */
+    val selectedMuebleId: String? = null
 ) {
     /** El catálogo muestra los recuadros de categoría mientras no haya categoría, búsqueda ni filtros. */
     val catalogInHub: Boolean
@@ -245,6 +247,10 @@ class DisenaMaderaViewModel @JvmOverloads constructor(
 
     fun selectMueblesCategoria(categoria: String?) {
         _uiState.update { it.copy(mueblesCategoria = categoria) }
+    }
+
+    fun openMueble(id: String?) {
+        _uiState.update { it.copy(selectedMuebleId = id) }
     }
 
     fun selectNormativaTema(tema: String?) {

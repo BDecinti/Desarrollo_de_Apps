@@ -80,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.example.myapplication.data.models.ConstruccionBasica
 import com.example.myapplication.data.models.FichaTecnica
 import com.example.myapplication.data.repository.FichaRepository
 import com.example.myapplication.device.rememberCameraAction
@@ -91,6 +92,7 @@ import com.example.myapplication.ui.components.NormativaSheet
 import com.example.myapplication.ui.screens.AssistantScreen
 import com.example.myapplication.ui.screens.CatalogScreen
 import com.example.myapplication.ui.screens.CompareScreen
+import com.example.myapplication.ui.screens.MuebleDetailScreen
 import com.example.myapplication.ui.screens.ConstruccionesBasicasScreen
 import com.example.myapplication.ui.screens.DetailScreen
 import com.example.myapplication.ui.screens.FavoritesScreen
@@ -222,13 +224,25 @@ fun MainAppScreen(
     val fichaToShow = selectedFicha ?: lastFicha?.let { last -> allFichas.firstOrNull { it.id == last.id } }
 
     // El botón "atrás" del sistema (con gesto predictivo) cierra primero las capas superiores
-    BackHandler(enabled = uiState.isAssistantOpen) { viewModel.setAssistantOpen(false) }
-    BackHandler(enabled = uiState.isCompareOpen && !uiState.isAssistantOpen) { viewModel.setCompareOpen(false) }
-    BackHandler(enabled = selectedFicha != null && !uiState.isCompareOpen && !uiState.isAssistantOpen) {
+    val muebleAbierto = uiState.selectedMuebleId?.let { id ->
+        FichaRepository.construccionesBasicas.firstOrNull { it.id == id }
+    }
+    // Se recuerda el último mueble para poder animar la salida de su pantalla de detalle
+    var lastMueble by remember { mutableStateOf<ConstruccionBasica?>(null) }
+    SideEffect { if (muebleAbierto != null) lastMueble = muebleAbierto }
+
+    BackHandler(enabled = muebleAbierto != null) { viewModel.openMueble(null) }
+    BackHandler(enabled = uiState.isAssistantOpen && muebleAbierto == null) { viewModel.setAssistantOpen(false) }
+    BackHandler(enabled = uiState.isCompareOpen && !uiState.isAssistantOpen && muebleAbierto == null) {
+        viewModel.setCompareOpen(false)
+    }
+    BackHandler(
+        enabled = selectedFicha != null && !uiState.isCompareOpen && !uiState.isAssistantOpen && muebleAbierto == null
+    ) {
         viewModel.closeFicha()
     }
     // Dentro de una lista de categoría, "atrás" vuelve primero a los recuadros; recién después sale de la pestaña
-    val noOverlay = selectedFicha == null && !uiState.isCompareOpen && !uiState.isAssistantOpen
+    val noOverlay = selectedFicha == null && !uiState.isCompareOpen && !uiState.isAssistantOpen && muebleAbierto == null
     BackHandler(enabled = noOverlay && uiState.isInCategoryList) { viewModel.backToCategoryHub() }
     BackHandler(
         enabled = noOverlay && uiState.currentTab != Tabs.INICIO && !uiState.isInCategoryList
@@ -237,7 +251,7 @@ fun MainAppScreen(
     // Íconos de la barra de estado legibles según el fondo que queda detrás (claro u oscuro)
     val colors = MaterialTheme.colorScheme
     val view = LocalView.current
-    val overlayOpen = uiState.isCompareOpen || uiState.isAssistantOpen
+    val overlayOpen = uiState.isCompareOpen || uiState.isAssistantOpen || muebleAbierto != null
     val lightStatusBarIcons = when {
         overlayOpen -> colors.background.luminance() > 0.5f
         selectedFicha != null -> false // la barra del detalle usa el color (oscuro) de la categoría
@@ -374,6 +388,7 @@ fun MainAppScreen(
                                 onLocationDetected = { lat, lon -> viewModel.onLocationDetected(lat, lon) },
                                 categoriaSeleccionada = uiState.mueblesCategoria,
                                 onCategoriaSeleccionada = { viewModel.selectMueblesCategoria(it) },
+                                onMuebleClick = { viewModel.openMueble(it) },
                                 scrollState = mueblesScroll
                             )
                             Tabs.NORMATIVA -> NormativaScreen(
@@ -549,6 +564,23 @@ fun MainAppScreen(
                     onClose = { viewModel.setAssistantOpen(false) },
                     onFichaClick = { viewModel.openFicha(it) }
                 )
+            }
+        }
+
+        // Detalle de un mueble o proyecto a pantalla completa: sube desde abajo
+        AnimatedVisibility(
+            visible = muebleAbierto != null,
+            enter = Motion.sheetEnter,
+            exit = Motion.sheetExit
+        ) {
+            val mueble = muebleAbierto ?: lastMueble
+            if (mueble != null) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    MuebleDetailScreen(
+                        construccion = mueble,
+                        onBack = { viewModel.openMueble(null) }
+                    )
+                }
             }
         }
 

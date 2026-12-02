@@ -16,6 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -69,6 +71,7 @@ fun ConstruccionesBasicasScreen(
     onLocationDetected: (latitude: Double, longitude: Double) -> Boolean,
     categoriaSeleccionada: String?,
     onCategoriaSeleccionada: (String?) -> Unit,
+    onMuebleClick: (String) -> Unit,
     scrollState: ScrollState = rememberScrollState()
 ) {
     // rememberSaveable: los filtros se conservan al cambiar de pestaña y volver
@@ -284,13 +287,13 @@ fun ConstruccionesBasicasScreen(
                             accent = style.color
                         )
                         lista.forEach { item ->
-                            ConstruccionCard(item, selectedClimaFilter, selectedUtilidadFilter)
+                            ConstruccionCompactCard(item, onClick = { onMuebleClick(item.id) })
                         }
                     }
                 }
             } else {
                 filtered.forEach { item ->
-                    ConstruccionCard(item, selectedClimaFilter, selectedUtilidadFilter)
+                    ConstruccionCompactCard(item, onClick = { onMuebleClick(item.id) })
                 }
             }
         }
@@ -393,141 +396,89 @@ private fun utilidadIcon(utilidad: String): ImageVector? = when (utilidad) {
 }
 
 /**
- * Tarjeta individual para cada tipo de mueble o proyecto.
+ * Tarjeta compacta de un mueble o proyecto: título, dificultad y los primeros consejos.
+ * Al tocarla se abre el detalle completo.
  */
 @Composable
-fun ConstruccionCard(
+fun ConstruccionCompactCard(
     construccion: ConstruccionBasica,
-    selectedClimaFilter: String,
-    selectedUtilidadFilter: String
+    onClick: () -> Unit
 ) {
-    var showConsejos by remember { mutableStateOf(false) }
     val style = muebleStyle(construccion.categoria)
     val accent = readableAccent(style.color)
 
-    val filteredMaderas = remember(construccion, selectedClimaFilter, selectedUtilidadFilter) {
-        construccion.recomendacionesMadera.filter { rec ->
-            val matchesClima = selectedClimaFilter == TODOS ||
-                rec.categoriaClima.equals(selectedClimaFilter, ignoreCase = true)
-            val matchesUtilidad = selectedUtilidadFilter == TODAS ||
-                rec.categoriaUtilidad.equals(selectedUtilidadFilter, ignoreCase = true)
-            matchesClima && matchesUtilidad
-        }
-    }
-
     ElevatedCard(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Row(
+            modifier = Modifier.padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            // Título + dificultad
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                Surface(color = style.color.copy(alpha = 0.14f), shape = RoundedCornerShape(14.dp)) {
-                    Icon(style.icon, contentDescription = null, tint = accent, modifier = Modifier.padding(11.dp).size(24.dp))
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = construccion.titulo,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                    DifficultyMeter(construccion.dificultadEjecucion)
-                }
+            Surface(color = style.color.copy(alpha = 0.14f), shape = RoundedCornerShape(14.dp)) {
+                Icon(style.icon, contentDescription = null, tint = accent, modifier = Modifier.padding(11.dp).size(24.dp))
             }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = construccion.titulo,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                DifficultyMeter(construccion.dificultadEjecucion)
 
-            Text(
-                text = construccion.descripcion,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            // Desplegable de consejos de armado
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showConsejos = !showConsejos }
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(
-                            Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                // Vista previa de los consejos (el detalle los muestra todos)
+                construccion.consejosConstruccion.take(2).forEach { consejo ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+                        Icon(Icons.Default.Lightbulb, contentDescription = null, tint = accent, modifier = Modifier.padding(top = 2.dp).size(13.dp))
                         Text(
-                            text = "Consejos de armado (${construccion.consejosConstruccion.size})",
-                            style = MaterialTheme.typography.labelLarge
+                            text = consejo,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Icon(
-                        imageVector = if (showConsejos) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (showConsejos) "Ocultar consejos" else "Mostrar consejos"
+                }
+
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MiniPill(
+                        text = "${construccion.consejosConstruccion.size} consejos",
+                        icon = Icons.Default.Lightbulb,
+                        background = style.color.copy(alpha = 0.12f),
+                        content = accent
+                    )
+                    MiniPill(
+                        text = "${construccion.recomendacionesMadera.size} maderas",
+                        icon = Icons.Default.Park,
+                        background = style.color.copy(alpha = 0.12f),
+                        content = accent
                     )
                 }
             }
-
-            AnimatedVisibility(visible = showConsejos, enter = expandVertically(), exit = shrinkVertically()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    construccion.consejosConstruccion.forEachIndexed { i, consejo ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                            Surface(color = style.color.copy(alpha = 0.14f), shape = CircleShape) {
-                                Text(
-                                    "${i + 1}",
-                                    style = MaterialTheme.typography.labelSmall.copy(color = accent, fontWeight = FontWeight.Bold),
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                )
-                            }
-                            Text(text = consejo, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Park, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-                Text(
-                    text = "Maderas recomendadas",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "${filteredMaderas.size}",
-                    style = MaterialTheme.typography.labelMedium.copy(color = accent, fontWeight = FontWeight.Bold)
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                filteredMaderas.forEach { rec -> RecomendacionMaderaCard(rec) }
-            }
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = "Ver detalle",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterVertically)
+            )
         }
     }
 }
 
 /** Medidor de dificultad: tres puntos (1 a 3) + etiqueta, con color semántico que funciona en modo oscuro. */
 @Composable
-private fun DifficultyMeter(dificultad: String) {
+fun DifficultyMeter(dificultad: String, tint: Color? = null) {
     val (level, base) = when (dificultad) {
         "Fácil" -> 1 to Color(0xFF2E7D32)
         "Intermedio" -> 2 to Color(0xFFE65100)
         else -> 3 to Color(0xFFC62828)
     }
-    val color = readableAccent(base)
+    val color = tint ?: readableAccent(base)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         repeat(3) { i ->
             Box(
